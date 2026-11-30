@@ -257,6 +257,7 @@ private struct EntryDetail: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
             Text(entry.meaning).font(.title3)
+            WordPronunciationView(entry: entry)
             Text([entry.period, entry.speechLabel, entry.origin.rawValue, entry.category]
                 .filter { !$0.isEmpty }.joined(separator: " · "))
                 .foregroundStyle(.secondary)

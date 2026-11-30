@@ -85,3 +85,29 @@ import Testing
     #expect(sindarin.first?.word == "mellon")
     #expect(sindarin.allSatisfy { $0.language == .sindarin })
 }
+
+@Test func pronunciationHandlesStressLengthAndLanguageSpecificSounds() {
+    #expect(WordPronunciation.make("Namárië", language: .quenya)?.syllables == "na·MÁ·ri·ë")
+    #expect(WordPronunciation.make("Namárië", language: .quenya)?.ipa == "naˈmaː.ri.ɛ")
+    #expect(WordPronunciation.make("lómë", language: .quenya)?.ipa == "ˈlɔː.mɛ")
+    #expect(WordPronunciation.make("quessë", language: .quenya)?.ipa == "ˈkwɛs.sɛ")
+    #expect(WordPronunciation.make("galadh", language: .sindarin)?.ipa == "ˈɡɑ.lɑð")
+    #expect(WordPronunciation.make("iant", language: .sindarin)?.ipa == "jɑnt")
+    #expect(WordPronunciation.make("mellyn", language: .sindarin)?.ipa == "ˈmɛl.lyn")
+    #expect(WordPronunciation.make("dû", language: .sindarin)?.ipa == "duːː")
+    #expect(WordPronunciation.make("raxa", language: .quenya)?.ipa == "ˈra.ksa")
+    #expect(WordPronunciation.make("di’ñuruthos", language: .sindarin) == nil)
+    #expect(WordPronunciation.make("nd-", language: .quenya) == nil)
+    #expect(WordPronunciation.make("Lefnui", language: .sindarin) == nil)
+}
+
+@Test func pronunciationCoverageUsesOnlyEligibleEntries() {
+    let entries = Lexicon.shared.entries
+    for language in Language.allCases {
+        let modern = entries.filter { $0.language == language && !$0.historical }
+        let readable = modern.filter { WordPronunciation.forEntry($0) != nil }
+        #expect(readable.count > modern.count / 2)
+        print("\(language.rawValue): \(readable.count)/\(modern.count) modern entries with previews")
+    }
+    #expect(entries.filter(\.historical).allSatisfy { WordPronunciation.forEntry($0) == nil })
+}
