@@ -78,6 +78,18 @@ private struct DraftEditor: View {
     let export: (Bool) -> Void
 
     @State private var query = ""
+    @State private var submittedQuery: String?
+    @State private var completedLookup: Lookup?
+    @State private var vocabularyMatches: [Entry] = []
+
+    private struct Lookup: Equatable {
+        let language: Language
+        let query: String
+    }
+
+    private var lookup: Lookup? {
+        submittedQuery.map { Lookup(language: draft.language, query: $0) }
+    }
     @State private var showPhrase = false
     @State private var composition: Composition?
     @State private var mode = WritingMode.guided
@@ -93,11 +105,10 @@ private struct DraftEditor: View {
     }
 
     private var suggestions: [Entry] {
-        if words(in: query).isEmpty {
+        if lookup == nil {
             return Array(Entry.all.filter { $0.language == draft.language && saved.contains($0.id) }.prefix(12))
         }
-        return Array(Entry.all.entries(for: draft.language, matching: query)
-            .filter(\.suitableForSuggestions).prefix(12))
+        return vocabularyMatches
     }
 
     var body: some View {
@@ -155,27 +166,50 @@ private struct DraftEditor: View {
             .frame(minHeight: 110, maxHeight: 230)
         }
         .padding(20)
+        .task(id: lookup) { [lookup] in
+            guard let lookup else {
+                completedLookup = nil
+                vocabularyMatches = []
+                return
+            }
+            let matches = await Entry.search(language: lookup.language, query: lookup.query)
+            guard !Task.isCancelled else { return }
+            vocabularyMatches = Array(matches.lazy.filter(\.suitableForSuggestions).prefix(12))
+            completedLookup = lookup
+        }
         .onChange(of: draft.english) { composition = nil }
         .onChange(of: draft.language) { composition = nil }
     }
 
     private var vocabularySuggestions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Find vocabulary for your draft", text: $query)
-                .textFieldStyle(.roundedBorder)
-            if words(in: query).isEmpty, !suggestions.isEmpty {
-                Text("Bookmarked words").font(.headline)
-            } else if !words(in: query).isEmpty, suggestions.isEmpty {
-                Text("No matching words in the dictionary.").foregroundStyle(.secondary)
+            HStack {
+                TextField("Find vocabulary for your draft", text: $query)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(submitLookup)
+                Button("Search", action: submitLookup)
             }
-            ForEach(suggestions) { entry in
-                HStack {
-                    EntryView(entry: entry)
-                    Spacer()
-                    Button("Insert") { insert(entry) }
+            if lookup != completedLookup, lookup != nil {
+                ProgressView("Searching vocabulary…").controlSize(.small)
+            } else {
+                if lookup == nil, !suggestions.isEmpty {
+                    Text("Bookmarked words").font(.headline)
+                } else if lookup != nil, suggestions.isEmpty {
+                    Text("No matching words in the dictionary.").foregroundStyle(.secondary)
+                }
+                ForEach(suggestions) { entry in
+                    HStack {
+                        EntryView(entry: entry)
+                        Spacer()
+                        Button("Insert") { insert(entry) }
+                    }
                 }
             }
         }
+    }
+
+    private func submitLookup() {
+        submittedQuery = words(in: query).isEmpty ? nil : query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var examplePhrase: some View {

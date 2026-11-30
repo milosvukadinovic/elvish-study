@@ -108,7 +108,7 @@ struct LearnView: View {
     @State private var selectedAnswer: String?
 
     private enum Mode: String, CaseIterable {
-        case lessons = "Lessons", cards = "Flashcards", prompts = "Writing prompts"
+        case lessons = "Lessons", pronunciation = "Pronunciation", cards = "Flashcards", prompts = "Writing prompts"
     }
 
     private var lessons: [Lesson] { Lesson.course(for: language) }
@@ -123,6 +123,7 @@ struct LearnView: View {
             .labelsHidden()
             switch mode {
             case .lessons: lessonView
+            case .pronunciation: PronunciationView(language: language)
             case .cards: FlashcardView(language: language, saved: saved)
             case .prompts: promptsView
             }

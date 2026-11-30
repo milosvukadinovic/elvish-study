@@ -47,6 +47,18 @@ struct Entry: Decodable, Identifiable {
     }
 
     static let all = Lexicon.shared.entries
+
+    static func search(language: Language, query: String) async -> [Entry] {
+        let work = Task.detached(priority: .userInitiated) {
+            guard !Task.isCancelled else { return [Entry]() }
+            return Entry.all.entries(for: language, matching: query)
+        }
+        return await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
 }
 
 struct AnalysisMatch: Identifiable {
@@ -206,9 +218,13 @@ func words(in text: String) -> [String] {
 extension Array where Element == Entry {
     func entries(for language: Language, matching query: String = "") -> [Entry] {
         let terms = words(in: normalized(query))
-        let matches = filter { entry in
-            entry.language == language && terms.allSatisfy { term in
+        var matches: [Entry] = []
+        for entry in self {
+            if Task.isCancelled { return [] }
+            if entry.language == language && terms.allSatisfy({ term in
                 normalized(entry.word + " " + entry.meaning + " " + entry.category).contains(term)
+            }) {
+                matches.append(entry)
             }
         }
         guard !terms.isEmpty else { return matches }

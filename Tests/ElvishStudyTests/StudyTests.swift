@@ -75,3 +75,13 @@ import Testing
     #expect(draft.exportedText(includeSources: false) == "mellon")
     #expect(draft.exportedText(includeSources: true).contains("PE17/41"))
 }
+
+@Test func backgroundLookupKeepsLanguageAndRanking() async {
+    let quenya = await Entry.search(language: .quenya, query: "melme")
+    #expect(quenya.first?.word == "melmë")
+    #expect(quenya.allSatisfy { $0.language == .quenya })
+
+    let sindarin = await Entry.search(language: .sindarin, query: "mellon")
+    #expect(sindarin.first?.word == "mellon")
+    #expect(sindarin.allSatisfy { $0.language == .sindarin })
+}

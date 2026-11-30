@@ -48,7 +48,7 @@ private struct StudyView: View {
         }
         .onAppear {
             let oldIDs = saved.filter { $0.contains("/") }
-            if !oldIDs.isEmpty {
+            if !oldIDs.isEmpty, !Entry.all.isEmpty {
                 var migrated = saved.subtracting(oldIDs)
                 for oldID in oldIDs {
                     if let entry = Entry.all.first(where: { $0.legacyID == oldID && !$0.historical }) {
@@ -81,6 +81,25 @@ private struct DictionaryView: View {
     let toggleSaved: (Entry) -> Void
 
     @State private var query = ""
+    @State private var submitted = Submission(query: "")
+    @State private var completedRequest: Request?
+    @State private var matches: [Entry] = []
+
+    private struct Submission: Equatable {
+        let query: String
+        let id = UUID()
+    }
+
+    private struct Request: Equatable {
+        let language: Language
+        let submission: Submission
+    }
+
+    private static let themes = Set(Entry.all.map(\.theme)).sorted()
+
+    private var request: Request { Request(language: language, submission: submitted) }
+    private var isSearching: Bool { completedRequest != request }
+
     @State private var theme = "All themes"
     @State private var origin: Origin?
     @State private var onlySaved = false
@@ -89,7 +108,7 @@ private struct DictionaryView: View {
     @State private var selectedEntry: Entry?
 
     private var results: [Entry] {
-        Entry.all.entries(for: language, matching: query).filter { entry in
+        matches.filter { entry in
             (theme == "All themes" || entry.theme == theme)
                 && (origin == nil || entry.origin == origin)
                 && (!onlySaved || saved.contains(entry.id))
@@ -98,13 +117,18 @@ private struct DictionaryView: View {
     }
 
     var body: some View {
+        let results = results
         VStack(alignment: .leading, spacing: 16) {
-            TextField("Find an Elvish word or English meaning", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Dictionary search")
+            HStack {
+                TextField("Find an Elvish word or English meaning", text: $query)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Dictionary search")
+                    .onSubmit(submitSearch)
+                Button("Search", systemImage: "magnifyingglass", action: submitSearch)
+            }
             HStack {
                 Picker("Theme", selection: $theme) {
-                    ForEach(["All themes"] + Set(Entry.all.map(\.theme)).sorted(), id: \.self) {
+                    ForEach(["All themes"] + (completedRequest == nil ? [] : Self.themes), id: \.self) {
                         Text($0).tag($0)
                     }
                 }
@@ -117,14 +141,22 @@ private struct DictionaryView: View {
             HStack {
                 Toggle("Include historical forms", isOn: $showHistorical)
                 Spacer()
-                Text("\(results.count.formatted()) entries").foregroundStyle(.secondary)
-                if !Lexicon.shared.version.isEmpty {
+                if !isSearching {
+                    Text("\(results.count.formatted()) entries").foregroundStyle(.secondary)
+                }
+                if !isSearching, !Lexicon.shared.version.isEmpty {
                     Link("Eldamo by Paul Strack · CC BY 4.0",
                          destination: URL(string: "https://eldamo.org/")!)
                         .font(.caption)
                 }
             }
-            if Lexicon.shared.version.isEmpty {
+            if isSearching {
+                VStack(spacing: 10) {
+                    ProgressView()
+                    Text("Searching dictionary…").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if Lexicon.shared.version.isEmpty {
                 ContentUnavailableView("Lexicon unavailable", systemImage: "exclamationmark.triangle")
             } else if results.isEmpty {
                 ContentUnavailableView("No matching words", systemImage: "magnifyingglass")
@@ -162,12 +194,23 @@ private struct DictionaryView: View {
             }
         }
         .padding(24)
-        .onChange(of: query) { resultLimit = 100 }
+        .task(id: request) { [request] in
+            let found = await Entry.search(language: request.language, query: request.submission.query)
+            guard !Task.isCancelled else { return }
+            matches = found
+            completedRequest = request
+            resultLimit = 100
+        }
         .sheet(item: $selectedEntry) { entry in
             EntryDetail(entry: entry)
         }
         .navigationTitle("Dictionary")
     }
+
+    private func submitSearch() {
+        submitted = Submission(query: query.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
 }
 
 struct EntryView: View {
