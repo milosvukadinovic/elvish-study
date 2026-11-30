@@ -5,5 +5,8 @@ let package = Package(
     name: "ElvishStudy",
     platforms: [.macOS(.v14)],
     products: [.executable(name: "ElvishStudy", targets: ["ElvishStudy"])],
-    targets: [.executableTarget(name: "ElvishStudy")]
+    targets: [
+        .executableTarget(name: "ElvishStudy", resources: [.process("Resources")]),
+        .testTarget(name: "ElvishStudyTests", dependencies: ["ElvishStudy"])
+    ]
 )

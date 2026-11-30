@@ -1,19 +1,45 @@
 # Elvish Study
 
-A native macOS starter for learning Quenya and Sindarin and writing short poems.
+A native macOS app for learning and using Quenya and Sindarin. Look up words, study with exercises and flashcards, read Elvish, and write letters, phrases, poems, or freeform drafts.
 
-## Run locally
+## Run
 
-From the repository root on macOS 14 or newer with Swift 6 installed:
+Requires macOS 14 or newer and Swift 6.
 
 ```sh
 swift run ElvishStudy
 ```
 
-## Planned features
+To build and open a local Mac application bundle:
 
-- Search and browse vocabulary by language, meaning, and provenance.
-- Trace Tolkien-attested forms, community reconstructions, and coinages to their sources.
-- Practice with lessons, themed vocabulary, flashcards, and annotated readings.
-- Read short Elvish passages with glosses and grammar notes.
-- Compose and save poems with guided writing and annotated drafts.
+```sh
+./Scripts/build_app.sh
+open ".build/Elvish Study.app"
+```
+
+The build script ad-hoc signs the bundle for local use.
+
+## Study tools
+
+- **Dictionary** — 14,397 glossed entries. Search Elvish and English, browse themes, filter by origin, and inspect each entry’s historical period, citations, and documented forms. Bookmark vocabulary for review. Historical entries are visible through the historical forms filter.
+- **Learn** — Beginner lessons and quizzes for both languages, writing prompts, and scheduled flashcards. Each review direction has its own schedule.
+- **Read** — Practice with an annotated excerpt or paste your own passage. The reader recognizes dictionary forms and documented inflections or mutations, shows competing analyses, and displays glosses for matching attested phrases.
+- **Write** — Keep local drafts and plan them in English. Look up words with sources or ask for a draft suggestion. The assistant can reuse attested phrases, find documented grammatical forms, and apply selected Quenya and Sindarin rules. Unsupported lines show vocabulary choices you can use to revise the prompt or compose manually. Export plain text or include sources collected during writing.
+
+Study data, progress, and drafts stay on the Mac. Citation links open the original references online.
+
+The translation engine has finite coverage. Generated forms are labeled, and uncertain input remains visible. The dataset includes glosses and selected forms indexed by Eldamo; original references remain the best place to check wording, interpretation, and context.
+
+## Data attribution
+
+The bundled lexicon is adapted from [Eldamo, by Paul Strack](https://eldamo.org/), version 0.8.14, © 2008–2026 Paul Strack, licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The importer selects glossed entries from Quenya, Sindarin, their historical stages, and the community Neo-Elvish sections. It converts XML into app JSON and derives conservative provenance labels from Eldamo’s notations and citations. The dictionary links to Eldamo’s pages for the underlying citations and community credits.
+
+The [pinned upstream XML](https://raw.githubusercontent.com/pfstrack/eldamo/35c48268993dcab6365c731d7b04883f3166a644/src/data/eldamo-data.xml) has SHA-256 `5f35fdd3a51a7a0f2f055cf7ae740413885e668c92f7370f320795dafec3fa85`. To regenerate the app data:
+
+```sh
+python3 Scripts/import_eldamo.py /path/to/eldamo-data.xml Sources/ElvishStudy/Resources/eldamo.json
+```
+
+## Tests
+
+With Xcode 16 or newer selected, run `swift test` from the repository root.

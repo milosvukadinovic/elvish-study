@@ -4,15 +4,223 @@ import SwiftUI
 struct ElvishStudyApp: App {
     var body: some Scene {
         WindowGroup("Elvish Study") {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Elvish Study")
-                    .font(.largeTitle)
-                Text("Quenya and Sindarin")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(40)
-            .frame(minWidth: 480, minHeight: 300)
+            StudyView()
+                .frame(minWidth: 850, minHeight: 560)
         }
+    }
+}
+
+private enum Section: String, CaseIterable, Identifiable {
+    case dictionary = "Dictionary", learn = "Learn", read = "Read", write = "Write"
+    var id: Self { self }
+
+    var icon: String {
+        switch self {
+        case .dictionary: "book"
+        case .learn: "rectangle.on.rectangle"
+        case .read: "text.alignleft"
+        case .write: "square.and.pencil"
+        }
+    }
+}
+
+private struct StudyView: View {
+    @AppStorage("study.language") private var language = Language.quenya
+    @AppStorage("study.savedWords") private var savedWords = ""
+    @State private var selection: Section? = .dictionary
+
+    private var saved: Set<String> { Set(savedWords.split(separator: "|").map(String.init)) }
+
+    var body: some View {
+        NavigationSplitView {
+            List(Section.allCases, selection: $selection) { section in
+                Label(section.rawValue, systemImage: section.icon).tag(section)
+            }
+            .navigationTitle("Elvish Study")
+            .navigationSplitViewColumnWidth(ideal: 180)
+        } detail: {
+            switch selection ?? .dictionary {
+            case .dictionary: DictionaryView(language: language, saved: saved, toggleSaved: toggleSaved)
+            case .learn: LearnView(language: language, saved: saved).id(language)
+            case .read: ReaderView(language: language).id(language)
+            case .write: WritingView(defaultLanguage: language, saved: saved)
+            }
+        }
+        .onAppear {
+            let oldIDs = saved.filter { $0.contains("/") }
+            if !oldIDs.isEmpty {
+                var migrated = saved.subtracting(oldIDs)
+                for oldID in oldIDs {
+                    if let entry = Entry.all.first(where: { $0.legacyID == oldID && !$0.historical }) {
+                        migrated.insert(entry.id)
+                    }
+                }
+                savedWords = migrated.sorted().joined(separator: "|")
+            }
+        }
+        .toolbar {
+            if selection != .write {
+                Picker("Study language", selection: $language) {
+                    ForEach(Language.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+    }
+
+    private func toggleSaved(_ entry: Entry) {
+        var updated = saved
+        if updated.remove(entry.id) == nil { updated.insert(entry.id) }
+        savedWords = updated.sorted().joined(separator: "|")
+    }
+}
+
+private struct DictionaryView: View {
+    let language: Language
+    let saved: Set<String>
+    let toggleSaved: (Entry) -> Void
+
+    @State private var query = ""
+    @State private var theme = "All themes"
+    @State private var origin: Origin?
+    @State private var onlySaved = false
+    @State private var showHistorical = false
+    @State private var resultLimit = 100
+    @State private var selectedEntry: Entry?
+
+    private var results: [Entry] {
+        Entry.all.entries(for: language, matching: query).filter { entry in
+            (theme == "All themes" || entry.theme == theme)
+                && (origin == nil || entry.origin == origin)
+                && (!onlySaved || saved.contains(entry.id))
+                && (showHistorical || onlySaved || !entry.historical)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            TextField("Find an Elvish word or English meaning", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Dictionary search")
+            HStack {
+                Picker("Theme", selection: $theme) {
+                    ForEach(["All themes"] + Set(Entry.all.map(\.theme)).sorted(), id: \.self) {
+                        Text($0).tag($0)
+                    }
+                }
+                Picker("Origin", selection: $origin) {
+                    Text("All origins").tag(nil as Origin?)
+                    ForEach(Origin.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+                }
+                Toggle("Saved only", isOn: $onlySaved)
+            }
+            HStack {
+                Toggle("Include historical forms", isOn: $showHistorical)
+                Spacer()
+                Text("\(results.count.formatted()) entries").foregroundStyle(.secondary)
+                if !Lexicon.shared.version.isEmpty {
+                    Link("Eldamo by Paul Strack · CC BY 4.0",
+                         destination: URL(string: "https://eldamo.org/")!)
+                        .font(.caption)
+                }
+            }
+            if Lexicon.shared.version.isEmpty {
+                ContentUnavailableView("Lexicon unavailable", systemImage: "exclamationmark.triangle")
+            } else if results.isEmpty {
+                ContentUnavailableView("No matching words", systemImage: "magnifyingglass")
+            } else {
+                List {
+                    ForEach(results.prefix(resultLimit)) { entry in
+                        HStack(alignment: .top) {
+                            Button { selectedEntry = entry } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.word).font(.title3)
+                                    Text(entry.meaning)
+                                    Text("\(entry.period) · \(entry.origin.rawValue)")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Spacer()
+                            Button {
+                                toggleSaved(entry)
+                            } label: {
+                                Image(systemName: saved.contains(entry.id) ? "bookmark.fill" : "bookmark")
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(saved.contains(entry.id) ? "Remove bookmark" : "Bookmark word")
+                        }
+                        .padding(.vertical, 5)
+                    }
+                    if results.count > resultLimit {
+                        Button("Show more results") { resultLimit += 100 }
+                    }
+                }
+                .listStyle(.plain)
+            }
+        }
+        .padding(24)
+        .onChange(of: query) { resultLimit = 100 }
+        .sheet(item: $selectedEntry) { entry in
+            EntryDetail(entry: entry)
+        }
+        .navigationTitle("Dictionary")
+    }
+}
+
+struct EntryView: View {
+    let entry: Entry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(entry.word).font(.title3)
+            Text(entry.meaning)
+            Text(entry.origin.rawValue).font(.caption).foregroundStyle(.secondary)
+            Link(entry.citations.first ?? "Eldamo entry", destination: entry.source).font(.caption)
+        }
+    }
+}
+
+
+private struct EntryDetail: View {
+    let entry: Entry
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(entry.word).font(.largeTitle)
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+            Text(entry.meaning).font(.title3)
+            Text([entry.period, entry.speechLabel, entry.origin.rawValue, entry.category]
+                .filter { !$0.isEmpty }.joined(separator: " · "))
+                .foregroundStyle(.secondary)
+            if !entry.mark.isEmpty {
+                Link("Eldamo notation: \(entry.mark)",
+                     destination: URL(string: "https://eldamo.org/general/terminology-and-notations.html")!)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !entry.citations.isEmpty {
+                        Text("References").font(.headline)
+                        Text(entry.citations.joined(separator: " · ")).textSelection(.enabled)
+                    }
+                    if !entry.forms.isEmpty {
+                        Text("Documented forms").font(.headline).padding(.top, 5)
+                        ForEach(Array(entry.forms.enumerated()), id: \.offset) { _, form in
+                            Text("\(form.word) · \(form.grammar) · \(form.citation)")
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Link("Open entry in Eldamo", destination: entry.source)
+        }
+        .padding(24)
+        .frame(width: 530, height: 450)
     }
 }

@@ -1,0 +1,77 @@
+import Foundation
+import Testing
+@testable import ElvishStudy
+
+@Test func bundledLexiconPreservesProvenanceAndSearch() throws {
+    let lexicon = Lexicon.shared
+    #expect(lexicon.version == "0.8.14")
+    #expect(lexicon.entries.count == 14_397)
+    #expect(Set(lexicon.entries.map(\.id)).count == lexicon.entries.count)
+
+    let love = try #require(lexicon.entries.entries(for: .quenya, matching: "melme").first)
+    #expect(love.word == "melmë")
+    #expect(love.origin == .attested)
+    #expect(love.citations.contains { $0.hasPrefix("NM/") })
+
+    let astronomy = try #require(lexicon.entries.first { $0.id == "4154028403" })
+    #expect(astronomy.origin == .coinage)
+    #expect(astronomy.citations.contains { $0.contains("NQ-Wiki") })
+    #expect(lexicon.entries.contains { $0.historical })
+    #expect(lexicon.entries.contains { $0.origin == .reconstruction })
+}
+
+@Test func readingResolvesDocumentedFormsByLanguage() {
+    let lexicon = Lexicon.shared
+    #expect(lexicon.analyze("ELENI", language: .quenya).contains {
+        $0.entry.word == "elen" && $0.form?.grammar == "plural"
+    })
+    #expect(lexicon.analyze("mellyn", language: .sindarin).contains {
+        $0.entry.word == "mellon" && $0.form?.grammar == "plural"
+    })
+    #expect(lexicon.analyze("mellyn", language: .quenya).isEmpty)
+    #expect(lexicon.analyze("zzzxzzzx", language: .sindarin).isEmpty)
+}
+
+@Test func compositionDistinguishesSourcesPatternsAndUnsupportedLines() {
+    let attested = Composition.analyze("A star shines on the hour of our meeting!", language: .quenya)
+    #expect(attested.suggestions.contains { $0.entry.id == "2420229959" && $0.grammarSource == nil })
+
+    let quenya = Composition.analyze("in the cave", language: .quenya)
+    #expect(quenya.suggestions.contains { $0.text == "mí rotto" && $0.grammarSource != nil })
+
+    let sindarin = Composition.analyze("the friend", language: .sindarin)
+    #expect(sindarin.suggestions.contains { $0.text == "e vellon" && $0.grammarSource != nil })
+
+    let plural = Composition.analyze("friends", language: .sindarin)
+    #expect(plural.suggestions.contains { $0.text == "mellyn" })
+
+    let unsupported = Composition.analyze("a star crashes into a calculator", language: .sindarin)
+    #expect(unsupported.suggestions.isEmpty)
+    #expect(unsupported.choices.count == 6)
+    #expect(unsupported.choices.first(where: { $0.word == "star" })?.entries.contains {
+        $0.word == "gil"
+    } == true)
+}
+
+@Test func reviewsAndDraftsPersistThroughTheirStorageFormat() throws {
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+    let calendar = Calendar(identifier: .iso8601)
+    var review = ReviewRecord()
+    review.grade(recalled: true, at: now, calendar: calendar)
+    #expect(review.due == calendar.date(byAdding: .day, value: 1, to: now))
+    review.grade(recalled: false, at: now, calendar: calendar)
+    let persisted = try JSONDecoder().decode(ReviewRecord.self, from: JSONEncoder().encode(review))
+    #expect(persisted.successes == 0)
+    #expect(persisted.due == now.addingTimeInterval(60))
+
+    let old = Data("""
+        {"id":"6EA11BA8-AA31-4208-B9C6-3F3093A6469F","title":"Greeting","language":"Sindarin","kind":"Letter","english":"friend","text":"mellon"}
+        """.utf8)
+    var draft = try JSONDecoder().decode(Draft.self, from: old)
+    #expect(draft.kind == .letter)
+    #expect(draft.sourceNotes == nil)
+    draft.sourceNotes = [DraftSource(text: "mellon", note: "PE17/41",
+                                     url: try #require(URL(string: "https://eldamo.org/")))]
+    #expect(draft.exportedText(includeSources: false) == "mellon")
+    #expect(draft.exportedText(includeSources: true).contains("PE17/41"))
+}
