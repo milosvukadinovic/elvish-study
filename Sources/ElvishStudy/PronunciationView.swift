@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct PronunciationView: View {
@@ -90,9 +91,7 @@ struct PronunciationView: View {
 
                 GroupBox("Listen to Tolkien") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Link(destination: recordingURL) {
-                            Label("Play \(recordingTitle) in your browser", systemImage: "play.circle")
-                        }
+                        RecordingPlayer(title: recordingTitle, url: recordingURL)
                         Text("Listen to a short line, pause, then repeat it aloud. Listen again for the vowels and stresses.")
                         Link("Recording notes from the Tolkien Estate",
                              destination: URL(string: "https://www.tolkienestate.com/audio-visual/audio/")!)

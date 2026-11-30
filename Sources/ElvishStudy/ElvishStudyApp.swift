@@ -28,6 +28,7 @@ private struct StudyView: View {
     @AppStorage("study.language") private var language = Language.quenya
     @AppStorage("study.savedWords") private var savedWords = ""
     @State private var selection: Section? = .dictionary
+    @State private var learnActivity = LearnActivity.lessons
 
     private var saved: Set<String> { Set(savedWords.split(separator: "|").map(String.init)) }
 
@@ -40,8 +41,13 @@ private struct StudyView: View {
             .navigationSplitViewColumnWidth(ideal: 180)
         } detail: {
             switch selection ?? .dictionary {
-            case .dictionary: DictionaryView(language: language, saved: saved, toggleSaved: toggleSaved)
-            case .learn: LearnView(language: language, saved: saved).id(language)
+            case .dictionary:
+                DictionaryView(language: language, saved: saved, toggleSaved: toggleSaved) { language in
+                    self.language = language
+                    learnActivity = .pronunciation
+                    selection = .learn
+                }
+            case .learn: LearnView(language: language, saved: saved, mode: $learnActivity).id(language)
             case .read: ReaderView(language: language).id(language)
             case .write: WritingView(defaultLanguage: language, saved: saved)
             }
@@ -79,6 +85,7 @@ private struct DictionaryView: View {
     let language: Language
     let saved: Set<String>
     let toggleSaved: (Entry) -> Void
+    let showPronunciation: (Language) -> Void
 
     @State private var query = ""
     @State private var submitted = Submission(query: "")
@@ -106,6 +113,7 @@ private struct DictionaryView: View {
     @State private var showHistorical = false
     @State private var resultLimit = 100
     @State private var selectedEntry: Entry?
+    @State private var pronunciationLanguage: Language?
 
     private var results: [Entry] {
         matches.filter { entry in
@@ -201,10 +209,19 @@ private struct DictionaryView: View {
             completedRequest = request
             resultLimit = 100
         }
-        .sheet(item: $selectedEntry) { entry in
-            EntryDetail(entry: entry)
+        .sheet(item: $selectedEntry, onDismiss: openPronunciationIfRequested) { entry in
+            EntryDetail(entry: entry) {
+                pronunciationLanguage = entry.language
+                selectedEntry = nil
+            }
         }
         .navigationTitle("Dictionary")
+    }
+
+    private func openPronunciationIfRequested() {
+        guard let pronunciationLanguage else { return }
+        self.pronunciationLanguage = nil
+        showPronunciation(pronunciationLanguage)
     }
 
     private func submitSearch() {
@@ -229,6 +246,7 @@ struct EntryView: View {
 
 private struct EntryDetail: View {
     let entry: Entry
+    let showPronunciation: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -261,7 +279,12 @@ private struct EntryDetail: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Link("Open entry in Eldamo", destination: entry.source)
+            HStack {
+                Button("\(entry.language.rawValue) pronunciation", systemImage: "speaker.wave.2",
+                       action: showPronunciation)
+                Spacer()
+                Link("Open entry in Eldamo", destination: entry.source)
+            }
         }
         .padding(24)
         .frame(width: 530, height: 450)

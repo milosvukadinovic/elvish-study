@@ -22,11 +22,11 @@ The build script ad-hoc signs the bundle for local use.
 ## Study tools
 
 - **Dictionary** — 14,397 glossed entries. Search Elvish and English by pressing Return or clicking Search, browse themes, filter by origin, and inspect each entry’s historical period, citations, and documented forms. Bookmark vocabulary for review. Historical entries are visible through the historical forms filter.
-- **Learn** — Beginner lessons and quizzes for both languages, pronunciation drills with links to recordings of Tolkien, writing prompts, and scheduled flashcards. Each review direction has its own schedule.
+- **Learn** — Beginner lessons and quizzes for both languages, pronunciation drills and an in-app player for Tolkien Estate recordings, writing prompts, and scheduled flashcards. Each review direction has its own schedule.
 - **Read** — Practice with an annotated excerpt or paste your own passage. The reader recognizes dictionary forms and documented inflections or mutations, shows competing analyses, and displays glosses for matching attested phrases.
 - **Write** — Keep local drafts and plan them in English. Look up words with sources or ask for a draft suggestion. The assistant can reuse attested phrases, find documented grammatical forms, and apply selected Quenya and Sindarin rules. Unsupported lines show vocabulary choices you can use to revise the prompt or compose manually. Export plain text or include sources collected during writing.
 
-Study data, progress, and drafts stay on the Mac. Citation links open the original references online.
+Study data, progress, and drafts stay on the Mac. Citation links open the original references online. Pronunciation guides work offline, and archival audio streams from the Tolkien Estate when you press Play. The player supports pause, five-second rewind, and slower playback. Open any dictionary entry and select its language’s pronunciation button to jump to the guide.
 
 The translation engine has finite coverage. Generated forms are labeled, and uncertain input remains visible. The dataset includes glosses and selected forms indexed by Eldamo; original references remain the best place to check wording, interpretation, and context.
 

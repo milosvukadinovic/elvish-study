@@ -98,18 +98,19 @@ struct ReviewRecord: Codable {
     }
 }
 
+enum LearnActivity: String, CaseIterable {
+    case lessons = "Lessons", pronunciation = "Pronunciation"
+    case cards = "Flashcards", prompts = "Writing prompts"
+}
+
 struct LearnView: View {
     let language: Language
     let saved: Set<String>
 
     @AppStorage("study.completedLessons") private var completed = ""
-    @State private var mode = Mode.lessons
+    @Binding var mode: LearnActivity
     @State private var selectedLesson: String?
     @State private var selectedAnswer: String?
-
-    private enum Mode: String, CaseIterable {
-        case lessons = "Lessons", pronunciation = "Pronunciation", cards = "Flashcards", prompts = "Writing prompts"
-    }
 
     private var lessons: [Lesson] { Lesson.course(for: language) }
     private var completedIDs: Set<String> { Set(completed.split(separator: "|").map(String.init)) }
@@ -117,7 +118,7 @@ struct LearnView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Picker("Study activity", selection: $mode) {
-                ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                ForEach(LearnActivity.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
