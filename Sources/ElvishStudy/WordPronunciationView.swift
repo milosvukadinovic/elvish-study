@@ -4,6 +4,9 @@ import SwiftUI
 struct WordPronunciationView: View {
     let entry: Entry
     @State private var synthesizer = AVSpeechSynthesizer()
+    @AppStorage("study.practiceVoice") private var practiceVoice = PracticeVoice.elvishInspired
+    @AppStorage("study.practiceVoiceSlow") private var slowly = false
+    @State private var voice: AVSpeechSynthesisVoice?
 
     var body: some View {
         if let pronunciation = WordPronunciation.forEntry(entry) {
@@ -13,12 +16,32 @@ struct WordPronunciationView: View {
                         .accessibilityLabel("Syllables and stress")
                     Text("/\(pronunciation.ipa)/").textSelection(.enabled)
                     Spacer()
-                    Button("Play practice voice", systemImage: "speaker.wave.2") {
+                    Button("Play", systemImage: "speaker.wave.2") {
                         play(pronunciation)
                     }
+                    .accessibilityLabel("Play practice voice")
                 }
-                Text("Rule-based IPA. Capitals show stress. The synthetic voice is approximate.")
+                HStack {
+                    Picker("Voice", selection: $practiceVoice) {
+                        ForEach(PracticeVoice.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .fixedSize()
+                    Toggle("Slow", isOn: $slowly)
+                    Spacer()
+                }
+                if let voice {
+                    let locale = Locale.current.localizedString(forIdentifier: voice.language) ?? voice.language
+                    Text("\(voice.name) · \(locale) system voice")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Text("Rule-based IPA. Capitals show stress. Synthetic audio is approximate.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            .task(id: practiceVoice) {
+                voice = practiceVoice.voice(for: entry.language)
+            }
+            .onChange(of: practiceVoice) {
+                synthesizer.stopSpeaking(at: .immediate)
             }
             .onDisappear {
                 synthesizer.stopSpeaking(at: .immediate)
@@ -31,13 +54,9 @@ struct WordPronunciationView: View {
 
     private func play(_ pronunciation: WordPronunciation) {
         synthesizer.stopSpeaking(at: .immediate)
-        let text = NSAttributedString(
-            string: entry.word,
-            attributes: [.init(AVSpeechSynthesisIPANotationAttribute): pronunciation.ipa]
-        )
-        let utterance = AVSpeechUtterance(attributedString: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-GB")
-        utterance.rate = 0.4
-        synthesizer.speak(utterance)
+        let selectedVoice = practiceVoice.voice(for: entry.language)
+        voice = selectedVoice
+        synthesizer.speak(practiceVoice.utterance(word: entry.word, ipa: pronunciation.ipa,
+                                                  language: entry.language, voice: selectedVoice, slowly: slowly))
     }
 }

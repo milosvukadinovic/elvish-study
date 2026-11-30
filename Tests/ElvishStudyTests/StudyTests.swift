@@ -111,3 +111,16 @@ import Testing
     }
     #expect(entries.filter(\.historical).allSatisfy { WordPronunciation.forEntry($0) == nil })
 }
+
+@Test func practiceVoiceKeepsIPAAndOffersSlowerPlayback() {
+    let profile = PracticeVoice.elvishInspired
+    #expect(profile.preferredLocales(for: .quenya) == ["it-IT", "en-GB"])
+    #expect(profile.preferredLocales(for: .sindarin) == ["cy-GB", "en-GB"])
+    let normal = profile.utterance(word: "galadh", ipa: "ˈɡɑ.lɑð", language: .sindarin, voice: nil, slowly: false)
+    let slow = profile.utterance(word: "galadh", ipa: "ˈɡɑ.lɑð", language: .sindarin, voice: nil, slowly: true)
+    #expect(slow.rate < normal.rate)
+    #expect(normal.attributedSpeechString.string == "galadh")
+    #expect(normal.attributedSpeechString.attributes(at: 0, effectiveRange: nil).values.contains {
+        $0 as? String == "ˈɡɑ.lɑð"
+    })
+}
