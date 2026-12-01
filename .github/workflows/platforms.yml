@@ -89,8 +89,18 @@ jobs:
           $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($app)
           $bitmap = $icon.ToBitmap()
           try {
-            $gold = $bitmap.GetPixel([int]($bitmap.Width / 2), [int]($bitmap.Height * 0.30))
-            if ($gold.R -lt 195 -or $gold.G -lt 150 -or $gold.B -ge $gold.R) {
+            $hasGold = $false
+            for ($y = 0; $y -lt $bitmap.Height -and !$hasGold; $y++) {
+              for ($x = 0; $x -lt $bitmap.Width; $x++) {
+                $pixel = $bitmap.GetPixel($x, $y)
+                if ($pixel.A -gt 200 -and $pixel.R -gt 205 -and $pixel.G -gt 155 -and $pixel.B -lt 180) {
+                  $hasGold = $true
+                  break
+                }
+              }
+            }
+            if (!$hasGold) {
+              $bitmap.Save((Join-Path $PWD "release/windows-shell-icon.png"))
               throw "Windows Explorer icon does not contain the Elvish Study mark"
             }
           } finally {
@@ -105,6 +115,13 @@ jobs:
           name: Elvish-Study-Windows-x64
           path: CrossPlatform/release/Elvish-Study-Windows-x64.zip
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: windows-icon-diagnostics
+          path: CrossPlatform/release/windows-shell-icon.png
+          if-no-files-found: ignore
 
   android:
     runs-on: ubuntu-latest

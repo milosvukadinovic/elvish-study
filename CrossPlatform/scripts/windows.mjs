@@ -5,7 +5,6 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/pro
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { makeICO } from "./ico.mjs";
 
 if (process.platform !== "win32" || process.arch !== "x64") {
     throw new Error("The portable Windows build requires a Windows x64 host.");
@@ -33,15 +32,11 @@ const tool = Buffer.from(await response.arrayBuffer());
 if (createHash("sha256").update(tool).digest("hex") !== toolSHA256) {
     throw new Error("Windows resource editor checksum did not match.");
 }
-const icon = makeICO(await Promise.all([16, 32, 48, 256].map((size) =>
-    readFile(join(root, "assets", `icon-${size}.png`)))));
 const work = await mkdtemp(join(tmpdir(), "elvish-windows-icon-"));
 try {
     const editor = join(work, "rcedit.exe");
-    const iconPath = join(work, "ElvishStudy.ico");
     await writeFile(editor, tool);
-    await writeFile(iconPath, icon);
-    execFileSync(editor, [executable, "--set-icon", iconPath,
+    execFileSync(editor, [executable, "--set-icon", join(root, "assets", "ElvishStudy.ico"),
         "--set-version-string", "ProductName", "Elvish Study",
         "--set-version-string", "FileDescription", "Elvish Study",
         "--set-version-string", "OriginalFilename", "Elvish Study.exe",

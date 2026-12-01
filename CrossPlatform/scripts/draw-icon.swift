@@ -101,6 +101,57 @@ private func render(size: Int, style: Style, to location: URL) {
     precondition(CGImageDestinationFinalize(destination))
 }
 
+private extension Data {
+    mutating func appendLittleEndian<T: FixedWidthInteger>(_ value: T) {
+        var bytes = value.littleEndian
+        Swift.withUnsafeBytes(of: &bytes) { append(contentsOf: $0) }
+    }
+}
+
+private func windowsBitmap(from url: URL, size: Int) -> Data {
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    let image = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithURL(url as CFURL, nil)!, 0, nil)!
+    let options = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+    let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                            space: space, bitmapInfo: options)!
+    context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+    let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
+    var dib = Data()
+    dib.appendLittleEndian(UInt32(40))
+    dib.appendLittleEndian(UInt32(size))
+    dib.appendLittleEndian(UInt32(size * 2))
+    dib.appendLittleEndian(UInt16(1))
+    dib.appendLittleEndian(UInt16(32))
+    dib.append(Data(repeating: 0, count: 24))
+    for row in (0..<size).reversed() {
+        dib.append(pixels + row * size * 4, count: size * 4)
+    }
+    dib.append(Data(repeating: 0, count: ((size + 31) / 32 * 4) * size))
+    return dib
+}
+
+private func writeWindowsIcon(to assets: URL) throws {
+    let sizes = [16, 32, 48, 256]
+    let images = try sizes.map { size in
+        let url = assets.appendingPathComponent("icon-\(size).png")
+        return size == 256 ? try Data(contentsOf: url) : windowsBitmap(from: url, size: size)
+    }
+    var directory = Data([0, 0, 1, 0])
+    directory.appendLittleEndian(UInt16(sizes.count))
+    var offset = 6 + 16 * sizes.count
+    for (size, image) in zip(sizes, images) {
+        let dimension = UInt8(truncatingIfNeeded: size)
+        directory.append(contentsOf: [dimension, dimension, 0, 0])
+        directory.appendLittleEndian(UInt16(1))
+        directory.appendLittleEndian(UInt16(32))
+        directory.appendLittleEndian(UInt32(image.count))
+        directory.appendLittleEndian(UInt32(offset))
+        offset += image.count
+    }
+    for image in images { directory.append(image) }
+    try directory.write(to: assets.appendingPathComponent("ElvishStudy.ico"))
+}
+
 let assets = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 let brand = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
 try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
@@ -115,3 +166,5 @@ for size in [108, 162, 216, 324, 432] {
 render(size: 512, style: .maskable, to: assets.appendingPathComponent("icon-maskable-512.png"))
 render(size: 1024, style: .splash, to: assets.appendingPathComponent("splash-ios.png"))
 render(size: 1024, style: .dock, to: brand.appendingPathComponent("mac-icon.png"))
+
+try writeWindowsIcon(to: assets)

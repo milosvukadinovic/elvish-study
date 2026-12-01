@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { makeICO } from "../scripts/ico.mjs";
 
 test("standalone build includes offline dictionary, PCM clips, icons and versioned precache", async () => {
     const root = new URL("../", import.meta.url);
@@ -33,10 +32,9 @@ test("standalone build includes offline dictionary, PCM clips, icons and version
 });
 
 
-test("Windows icon contains four correctly indexed PNG sizes", async () => {
+test("Windows icon has indexed bitmap sizes and a high-resolution PNG", async () => {
     const sizes = [16, 32, 48, 256];
-    const pngs = await Promise.all(sizes.map((size) => readFile(new URL(`../assets/icon-${size}.png`, import.meta.url))));
-    const icon = makeICO(pngs);
+    const icon = await readFile(new URL("../assets/ElvishStudy.ico", import.meta.url));
     assert.equal(icon.readUInt16LE(2), 1);
     assert.equal(icon.readUInt16LE(4), sizes.length);
     let next = 6 + sizes.length * 16;
@@ -46,7 +44,16 @@ test("Windows icon contains four correctly indexed PNG sizes", async () => {
         assert.equal(icon[row + 1] || 256, size);
         assert.equal(icon.readUInt32LE(row + 12), next);
         const length = icon.readUInt32LE(row + 8);
-        assert.deepEqual(icon.subarray(next, next + length), pngs[index]);
+        if (size === 256) {
+            const png = await readFile(new URL("../assets/icon-256.png", import.meta.url));
+            assert.deepEqual(icon.subarray(next, next + length), png);
+        } else {
+            assert.equal(icon.readUInt32LE(next), 40);
+            assert.equal(icon.readUInt32LE(next + 4), size);
+            assert.equal(icon.readUInt32LE(next + 8), size * 2);
+            assert.equal(icon.readUInt16LE(next + 14), 32);
+            assert.equal(length, 40 + size * size * 4 + Math.ceil(size / 32) * 4 * size);
+        }
         next += length;
     }
     assert.equal(next, icon.length);
