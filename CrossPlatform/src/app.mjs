@@ -157,7 +157,17 @@ function dictionary() {
 function detail(entry) {
     const clip = lexicon.clips.get(entry.page);
     const dialog = el("dialog", { "aria-labelledby": "entry-title" });
-    dialog.append(button("Close", () => dialog.close(), { class: "close" }),
+    const nativeDialog = typeof dialog.showModal === "function";
+    const trigger = document.activeElement;
+    const close = () => {
+        if (nativeDialog) dialog.close();
+        else {
+            activeAudio?.pause();
+            dialog.remove();
+            trigger?.focus();
+        }
+    };
+    dialog.append(button("Close", close, { class: "close" }),
         el("h2", { id: "entry-title" }, entry.word), el("p", {}, entry.meaning),
         muted(`${entry.period} · ${entry.origin}`),
         ...(clip ? [el("p", {}, `/${clip.ipa}/`), button("Play voice audition", () => play(clip), { class: "primary" })] : []),
@@ -167,7 +177,13 @@ function detail(entry) {
         source(entry.page));
     dialog.addEventListener("close", () => { activeAudio?.pause(); dialog.remove(); });
     document.body.append(dialog);
-    dialog.showModal();
+    if (nativeDialog) dialog.showModal();
+    else {
+        dialog.setAttribute("role", "dialog");
+        dialog.setAttribute("open", "");
+        dialog.classList.add("legacy-dialog");
+        dialog.querySelector("button")?.focus();
+    }
 }
 
 function learning() {
@@ -255,7 +271,13 @@ function prompts() {
 function reader() {
     const example = examples[state.language];
     const input = el("textarea", { id: "passage", maxlength: 12000, placeholder: "Paste a short passage",
-        on: { input: (event) => { passage = event.target.value; } } });
+        on: { input: (event) => {
+            passage = event.target.value;
+            if (reading) {
+                reading = null;
+                output.replaceChildren(muted("Analyze the passage to update the results."));
+            }
+        } } });
     input.value = passage;
     const output = el("div", { class: "stack", "aria-live": "polite" });
     function show() {

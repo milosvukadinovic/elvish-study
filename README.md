@@ -46,7 +46,7 @@ npm run build
 npm run serve
 ```
 
-Open `http://127.0.0.1:4173`. For end-to-end tests, run `npx playwright install chromium` and `npm run test:e2e`. To run the Electron shell locally, use `npm run desktop`. On Windows x64, `npm run package:windows` builds the portable directory under `CrossPlatform/release`.
+Open `http://127.0.0.1:4173`. For end-to-end tests, run `npx playwright install chromium webkit` and `npm run test:e2e`. To run the Electron shell locally, use `npm run desktop`. On Windows x64, `npm run package:windows` builds the portable directory under `CrossPlatform/release`.
 
 For Android, install JDK 21 and Android SDK API 36, run `npm run mobile:prepare -- android`, then run `./gradlew assembleDebug bundleRelease` in the generated `android` directory. On Windows use `gradlew.bat`. For iPhone or iPad, use Xcode 26 or newer and run `npm run mobile:prepare -- ios`. Open the generated `ios/App/App.xcodeproj` to select the simulator or configure your own signing team. The native directories are generated locally and ignored by Git.
 

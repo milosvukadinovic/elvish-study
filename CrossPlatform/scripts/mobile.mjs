@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { access, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,12 +25,30 @@ catch {
 run(cap, "sync", platform);
 
 if (platform === "ios") {
-    const icons = join(native, "App", "App", "Assets.xcassets", "AppIcon.appiconset");
-    await copyFile(join(root, "assets", "icon-1024.png"), join(icons, "ElvishStudy.png"));
-    await writeFile(join(icons, "Contents.json"), JSON.stringify({
-        images: [{ filename: "ElvishStudy.png", idiom: "universal", platform: "ios", size: "1024x1024" }],
-        info: { author: "xcode", version: 1 },
-    }, null, 2));
+    const app = join(native, "App", "App");
+    const assets = join(app, "Assets.xcassets");
+    async function replaceImageSet(name, image, attributes) {
+        const directory = join(assets, name);
+        const contents = join(directory, "Contents.json");
+        const previous = JSON.parse(await readFile(contents, "utf8"));
+        for (const item of previous.images) {
+            if (item.filename && item.filename !== image && /^[a-zA-Z0-9_@.-]+\.png$/u.test(item.filename)) {
+                await rm(join(directory, item.filename), { force: true });
+            }
+        }
+        await copyFile(join(root, "assets", "icon-1024.png"), join(directory, image));
+        await writeFile(contents, JSON.stringify({
+            images: [{ filename: image, idiom: "universal", ...attributes }],
+            info: { author: "xcode", version: 1 },
+        }, null, 2));
+    }
+    await replaceImageSet("AppIcon.appiconset", "ElvishStudy.png", { platform: "ios", size: "1024x1024" });
+    await replaceImageSet("Splash.imageset", "ElvishSplash.png", {});
+    const storyboard = join(app, "Base.lproj", "LaunchScreen.storyboard");
+    const launch = await readFile(storyboard, "utf8");
+    await writeFile(storyboard, launch.replace('contentMode="scaleAspectFill"', 'contentMode="scaleAspectFit"')
+        .replace('<color key="backgroundColor" systemColor="systemBackgroundColor"/>',
+            '<color key="backgroundColor" red="0.082" green="0.161" blue="0.133" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>'));
 } else {
     const resources = join(native, "app", "src", "main", "res");
     for (const [density, size] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) {
@@ -40,6 +58,13 @@ if (platform === "ios") {
             await copyFile(join(root, "assets", `icon-${size}.png`), join(directory, `${name}.png`));
         }
     }
+    const styles = join(resources, "values", "styles.xml");
+    const theme = await readFile(styles, "utf8");
+    await writeFile(styles, theme.replace('<item name="android:background">@drawable/splash</item>', [
+        '<item name="windowSplashScreenBackground">#152922</item>',
+        '<item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>',
+        '<item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>',
+    ].join("\n        ")));
     const manifest = join(native, "app", "src", "main", "AndroidManifest.xml");
     const xml = await readFile(manifest, "utf8");
     if (!xml.includes("android:allowBackup=\"false\"")) {

@@ -25,11 +25,11 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           cache: npm
@@ -38,10 +38,10 @@ jobs:
       - working-directory: CrossPlatform
         run: npm ci && npm audit --audit-level=moderate && npm test
       - working-directory: CrossPlatform
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - working-directory: CrossPlatform
         run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: browser-test-results
@@ -53,15 +53,15 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - working-directory: CrossPlatform
         run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Elvish-Study-Web
           path: CrossPlatform/dist
@@ -71,10 +71,10 @@ jobs:
     needs: checks
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - working-directory: CrossPlatform
@@ -88,7 +88,7 @@ jobs:
           $process = Start-Process -FilePath $app -ArgumentList "--smoke-test" -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Windows smoke test exited $($process.ExitCode)" }
           Compress-Archive -Path "./release/Elvish Study" -DestinationPath "./release/Elvish-Study-Windows-x64.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Elvish-Study-Windows-x64
           path: CrossPlatform/release/Elvish-Study-Windows-x64.zip
@@ -98,20 +98,29 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
       - working-directory: CrossPlatform
         run: |
           npm ci
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$sdk_root/platforms/android-36" ] || [ ! -d "$sdk_root/build-tools/36.0.0" ]; then
+            sdk_manager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$sdk_manager" ]; then
+              sdk_manager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -print -quit)"
+            fi
+            test -x "$sdk_manager"
+            "$sdk_manager" "platforms;android-36" "build-tools;36.0.0"
+          fi
+          printf 'ANDROID_HOME=%s\n' "$sdk_root" >> "$GITHUB_ENV"
           npm run mobile:prepare -- android
       - working-directory: CrossPlatform/android
         run: ./gradlew --no-daemon assembleDebug bundleRelease
@@ -120,7 +129,7 @@ jobs:
           mkdir -p release
           cp android/app/build/outputs/apk/debug/app-debug.apk release/Elvish-Study-Android-preview.apk
           cp android/app/build/outputs/bundle/release/app-release.aab release/Elvish-Study-Android-unsigned.aab
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Elvish-Study-Android
           path: CrossPlatform/release/
@@ -130,10 +139,10 @@ jobs:
     needs: checks
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - name: Select Xcode 26
@@ -146,7 +155,7 @@ jobs:
           npm run mobile:prepare -- ios
           xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -derivedDataPath ios-build CODE_SIGNING_ALLOWED=NO build
           ditto -c -k --keepParent ios-build/Build/Products/Release-iphonesimulator/App.app "${RUNNER_TEMP}/Elvish-Study-iOS-Simulator.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Elvish-Study-Apple
           path: |
@@ -161,7 +170,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: downloads
       - name: Create private preview release
