@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/pro
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
 
 if (process.platform !== "win32" || process.arch !== "x64") {
     throw new Error("The portable Windows build requires a Windows x64 host.");
@@ -26,12 +27,27 @@ await cp(join(root, "dist"), join(app, "dist"), { recursive: true });
 const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
 const toolURL = "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe";
 const toolSHA256 = "3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a";
-const response = await fetch(toolURL, { signal: AbortSignal.timeout(60_000) });
-if (!response.ok) throw new Error(`Windows resource editor download failed: ${response.status}`);
-const tool = Buffer.from(await response.arrayBuffer());
-if (createHash("sha256").update(tool).digest("hex") !== toolSHA256) {
-    throw new Error("Windows resource editor checksum did not match.");
+async function downloadResourceEditor() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const url = new URL(toolURL);
+        // Refresh the short-lived GitHub release-asset redirect on every attempt.
+        url.searchParams.set("download", String(Date.now()));
+        try {
+            const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+            if (!response.ok) throw new Error(`Windows resource editor download failed: ${response.status}`);
+            const tool = Buffer.from(await response.arrayBuffer());
+            if (createHash("sha256").update(tool).digest("hex") !== toolSHA256) {
+                throw new Error("Windows resource editor checksum did not match.");
+            }
+            return tool;
+        } catch (error) {
+            if (attempt === 2) throw error;
+            await delay(1_000 * (attempt + 1));
+        }
+    }
 }
+
+const tool = await downloadResourceEditor();
 const work = await mkdtemp(join(tmpdir(), "elvish-windows-icon-"));
 try {
     const editor = join(work, "rcedit.exe");
