@@ -180,7 +180,9 @@ jobs:
         run: |
           npm ci
           npm run mobile:prepare -- ios
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -derivedDataPath ios-build CODE_SIGNING_ALLOWED=NO build
+          package_cache="$(mktemp -d "${RUNNER_TEMP}/elvish-ios-package-cache.XXXXXX")"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release \
+            -derivedDataPath ios-build -packageCachePath "$package_cache" CODE_SIGNING_ALLOWED=NO build
           ditto -c -k --keepParent ios-build/Build/Products/Release-iphonesimulator/App.app "${RUNNER_TEMP}/Elvish-Study-iOS-Simulator.zip"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
