@@ -32,7 +32,7 @@ Elvish Study is currently a **private platform preview**. Repository collaborato
 | macOS | `Elvish-Study-macOS.zip` | Unzip and open the app on macOS 14 or newer. This is an ad-hoc-signed local preview. |
 | Browser | `Elvish-Study-Web` | Serve the built files over HTTPS. A supported browser can install it from its app menu and use the cached study material offline after the first load. |
 
-The shared interface includes offline dictionary and source filters, bookmarks, lessons, flashcards, documented-form lookup, draft editing, and the portable audition. Its English-to-Elvish assistance searches for exact attested phrases and offers dictionary lookup. The native Mac app also includes its existing grammar patterns and system speech.
+The shared interface includes offline dictionary and source filters, bookmarks, lessons, flashcards, documented-form lookup, draft editing, and the portable audition. In all builds, search for a documented inflection such as Sindarin `mellyn` or Quenya `eleni` to find its dictionary headword and source. In Read, select an analyzed headword to open its entry and bookmark it for review. Its English-to-Elvish assistance searches for exact attested phrases and offers dictionary lookup. The native Mac app also includes its existing grammar patterns and system speech.
 
 ### Build the shared interface locally
 

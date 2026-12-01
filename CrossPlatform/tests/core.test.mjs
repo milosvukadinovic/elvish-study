@@ -63,3 +63,15 @@ test("review scheduling persists success intervals and short retries", () => {
     assert.deepEqual(review({ streak: 1 }, true, 1_000), { streak: 2, due: 259_201_000 });
     assert.deepEqual(review({ streak: 6 }, true, 0), { streak: 6, due: 60 * 86_400_000 });
 });
+
+test("dictionary matches documented spelling variants with provenance and keeps search filters", () => {
+    const find = (options) => lexicon.search({ language: "Sindarin", query: "MELLYN", ...options });
+    const match = find().find((entry) => entry.page === "2964964287");
+    assert.equal(match?.word, "mellon");
+    assert.equal(match?.matchedForm.grammar, "plural");
+    assert.match(match?.matchedForm.citation, /^PE17\//u);
+    assert.ok(!find({ origin: "Community coinage" }).some((entry) => entry.page === match.page));
+    assert.ok(!find({ includeForms: false }).some((entry) => entry.page === match.page));
+    assert.ok(!find({ language: "Quenya" }).some((entry) => entry.page === match.page));
+    assert.equal(lexicon.search({ language: "Quenya", query: "eleni" }).find((entry) => entry.page === "1319998893")?.matchedForm.grammar, "plural");
+});

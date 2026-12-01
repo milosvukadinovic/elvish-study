@@ -96,11 +96,7 @@ function bookmark(entry, control) {
     control.setAttribute("aria-pressed", String(!saved));
     control.textContent = saved ? "Save" : "Saved";
     control.classList.toggle("saved", !saved);
-    if (filters.onlySaved && saved) {
-        control.closest("li")?.remove();
-        document.querySelector("#result-count").textContent =
-            `${lexicon.search({ language: state.language, ...filters, saved: new Set(state.saved) }).length.toLocaleString()} entries`;
-    }
+
 }
 
 function dictionary() {
@@ -129,14 +125,18 @@ function dictionary() {
             const rows = matches.slice(0, searchLimit).map((entry) => {
                 const saved = state.saved.includes(entry.page);
                 return el("li", { class: "card result" },
-                    button("", () => detail(entry), { class: "word" }),
-                    button(saved ? "Saved" : "Save", (event) => bookmark(entry, event.currentTarget),
+                    button("", () => detail(entry, entry.matchedForm, update), { class: "word" }),
+                    button(saved ? "Saved" : "Save", (event) => {
+                        bookmark(entry, event.currentTarget);
+                        if (filters.onlySaved) update();
+                    },
                         { "aria-pressed": String(saved), class: saved ? "saved" : undefined,
                             "aria-label": `Bookmark ${entry.word}` }));
             });
             rows.forEach((row, index) => {
                 const entry = matches[index];
                 row.firstChild.append(el("strong", {}, entry.word), el("span", {}, entry.meaning),
+                    ...(entry.matchedForm ? [el("small", {}, matchedFormText(entry.matchedForm))] : []),
                     el("small", {}, `${entry.period} · ${entry.origin}`));
             });
             results.replaceChildren(el("p", { class: "muted", id: "result-count" }, `${matches.length.toLocaleString()} entries`),
@@ -164,28 +164,43 @@ function dictionary() {
         results);
 }
 
-function detail(entry) {
+function matchedFormText(form) {
+    return `${form.word} · ${form.grammar}`;
+}
+
+function detail(entry, form = null, refresh) {
     const clip = lexicon.clips.get(entry.page);
     const dialog = el("dialog", { "aria-labelledby": "entry-title" });
     const nativeDialog = typeof dialog.showModal === "function";
     const trigger = document.activeElement;
+    const saved = state.saved.includes(entry.page);
+    let changed = false;
+    function finish() {
+        activeAudio?.pause();
+        dialog.remove();
+        if (changed) refresh?.();
+    }
     const close = () => {
         if (nativeDialog) dialog.close();
         else {
-            activeAudio?.pause();
-            dialog.remove();
+            finish();
             trigger?.focus();
         }
     };
     dialog.append(button("Close", close, { class: "close" }),
         el("h2", { id: "entry-title" }, entry.word), el("p", {}, entry.meaning),
         muted(`${entry.period} · ${entry.origin}`),
+        form ? el("p", {}, [matchedFormText(form), form.gloss, form.citation].filter(Boolean).join(" · ")) : null,
+        button(saved ? "Saved" : "Save", (event) => {
+            changed = true;
+            bookmark(entry, event.currentTarget);
+        }, { "aria-label": `Bookmark ${entry.word}`, "aria-pressed": String(saved), class: saved ? "saved" : undefined }),
         ...(clip ? [el("p", {}, `/${clip.ipa}/`), button("Play voice audition", () => play(clip), { class: "primary" })] : []),
         entry.citations.length ? el("p", {}, entry.citations.join(" · ")) : muted("Source details are available in Eldamo."),
         ...(entry.forms.length ? [el("h3", {}, "Documented forms"), el("ul", {},
             entry.forms.map((form) => el("li", {}, `${form.word} · ${form.grammar} · ${form.citation}`)))] : []),
         source(entry.page));
-    dialog.addEventListener("close", () => { activeAudio?.pause(); dialog.remove(); });
+    dialog.addEventListener("close", finish);
     document.body.append(dialog);
     if (nativeDialog) dialog.showModal();
     else {
@@ -296,11 +311,13 @@ function reader() {
         if (normalize(passage.trim()) === normalize(example.passage)) {
             output.append(section("Practice gloss", el("p", {}, example.gloss), source(example.entry)));
         }
-        for (const phrase of reading.phrases) output.append(section(phrase.word, el("p", {}, phrase.meaning), source(phrase.page)));
+        for (const phrase of reading.phrases) output.append(section(phrase.word, el("p", {}, phrase.meaning),
+            button("Open dictionary entry", () => detail(phrase))));
         for (const { word, matches } of reading.tokens) {
             output.append(el("div", { class: "card wordline" }, el("strong", {}, word), matches.length
-                ? el("ul", {}, matches.map(({ entry, form }) => el("li", {}, `${entry.word} · ${form?.gloss || entry.meaning}`,
-                    form ? el("small", {}, `${form.grammar} · ${form.citation}`) : null, " ", source(entry.page, "Source"))))
+                ? el("ul", {}, matches.map(({ entry, form }) => el("li", {}, button(entry.word, () => detail(entry, form), { class: "inline-entry" }),
+                    ` · ${form?.gloss || entry.meaning}`,
+                    form ? el("small", {}, `${form.grammar} · ${form.citation}`) : null)))
                 : el("small", {}, "Unresolved")));
         }
         if (!reading.tokens.length) output.append(muted("Enter a passage to look up its words."));
@@ -380,7 +397,7 @@ function writer() {
         el("form", { class: "row search", on: { submit: (event) => {
             event.preventDefault();
             const query = vocabulary.value.trim();
-            const matches = query ? lexicon.search({ language: draft.language, query }).slice(0, 8)
+            const matches = query ? lexicon.search({ language: draft.language, query, includeForms: false }).slice(0, 8)
                 : state.saved.map((id) => lexicon.byID.get(id)).filter((entry) => entry?.language === draft.language).slice(0, 8);
             show(matches, "No vocabulary matches. Try another word or save words in the dictionary.");
         } } }, vocabulary, el("button", { type: "submit" }, "Find words")),

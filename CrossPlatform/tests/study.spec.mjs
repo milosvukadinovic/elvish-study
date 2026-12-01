@@ -99,3 +99,27 @@ test("desktop export preserves accented text", async ({ page }, testInfo) => {
     expect(file.suggestedFilename()).toBe("Starlight.txt");
     expect(await readFile(await file.path(), "utf8")).toBe("elen síla");
 });
+
+test("documented plural opens the same bookmarkable entry from search and Read", async ({ page }) => {
+    await page.getByLabel("Study language").selectOption("Sindarin");
+    const search = page.getByRole("searchbox", { name: "Dictionary search" });
+    await search.fill("mellyn");
+    await search.press("Enter");
+    await page.getByRole("button", { name: /mellon friend mellyn · plural/u }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "mellon" })).toBeVisible();
+    await expect(dialog.getByRole("paragraph").filter({ hasText: /mellyn · plural · PE17/u })).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    const nav = page.getByRole("navigation");
+    await nav.getByRole("button", { name: "Read" }).click();
+    await page.getByLabel("Sindarin passage").fill("mellyn");
+    await page.getByRole("button", { name: "Analyze passage" }).click();
+    await page.getByRole("button", { name: "mellon", exact: true }).first().click();
+    await expect(dialog.getByRole("heading", { name: "mellon" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Bookmark mellon" }).click();
+    await expect(dialog.getByRole("button", { name: "Bookmark mellon" })).toHaveAttribute("aria-pressed", "true");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await nav.getByRole("button", { name: "Dictionary" }).click();
+    await page.getByRole("checkbox", { name: "Saved only" }).check();
+    await expect(page.getByRole("button", { name: "Bookmark mellon" })).toHaveAttribute("aria-pressed", "true");
+});

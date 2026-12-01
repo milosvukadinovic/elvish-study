@@ -29,6 +29,8 @@ private struct StudyView: View {
     @AppStorage("study.savedWords") private var savedWords = ""
     @State private var selection: Section? = .dictionary
     @State private var learnActivity = LearnActivity.lessons
+    @State private var selectedMatch: AnalysisMatch?
+    @State private var pronunciationLanguage: Language?
 
     private var saved: Set<String> { Set(savedWords.split(separator: "|").map(String.init)) }
 
@@ -42,13 +44,10 @@ private struct StudyView: View {
         } detail: {
             switch selection ?? .dictionary {
             case .dictionary:
-                DictionaryView(language: language, saved: saved, toggleSaved: toggleSaved) { language in
-                    self.language = language
-                    learnActivity = .pronunciation
-                    selection = .learn
-                }
+                DictionaryView(language: language, saved: saved, toggleSaved: toggleSaved) { selectedMatch = $0 }
             case .learn: LearnView(language: language, saved: saved, mode: $learnActivity).id(language)
-            case .read: ReaderView(language: language).id(language)
+            case .read:
+                ReaderView(language: language) { selectedMatch = $0 }.id(language)
             case .write: WritingView(defaultLanguage: language, saved: saved)
             }
         }
@@ -64,6 +63,13 @@ private struct StudyView: View {
                 savedWords = migrated.sorted().joined(separator: "|")
             }
         }
+        .sheet(item: $selectedMatch, onDismiss: openPronunciationIfRequested) { match in
+            EntryDetail(entry: match.entry, form: match.form, saved: saved.contains(match.entry.id),
+                        toggleSaved: { toggleSaved(match.entry) }) {
+                pronunciationLanguage = match.entry.language
+                selectedMatch = nil
+            }
+        }
         .toolbar {
             if selection != .write {
                 Picker("Study language", selection: $language) {
@@ -72,6 +78,14 @@ private struct StudyView: View {
                 .pickerStyle(.segmented)
             }
         }
+    }
+
+    private func openPronunciationIfRequested() {
+        guard let pronunciationLanguage else { return }
+        self.pronunciationLanguage = nil
+        language = pronunciationLanguage
+        learnActivity = .pronunciation
+        selection = .learn
     }
 
     private func toggleSaved(_ entry: Entry) {
@@ -85,12 +99,12 @@ private struct DictionaryView: View {
     let language: Language
     let saved: Set<String>
     let toggleSaved: (Entry) -> Void
-    let showPronunciation: (Language) -> Void
+    let openEntry: (AnalysisMatch) -> Void
 
     @State private var query = ""
     @State private var submitted = Submission(query: "")
     @State private var completedRequest: Request?
-    @State private var matches: [Entry] = []
+    @State private var matches: [AnalysisMatch] = []
 
     private struct Submission: Equatable {
         let query: String
@@ -112,12 +126,10 @@ private struct DictionaryView: View {
     @State private var onlySaved = false
     @State private var showHistorical = false
     @State private var resultLimit = 100
-    @State private var selectedEntry: Entry?
-    @State private var pronunciationLanguage: Language?
-
-    private var results: [Entry] {
-        matches.filter { entry in
-            (theme == "All themes" || entry.theme == theme)
+    private var results: [AnalysisMatch] {
+        matches.filter { match in
+            let entry = match.entry
+            return (theme == "All themes" || entry.theme == theme)
                 && (origin == nil || entry.origin == origin)
                 && (!onlySaved || saved.contains(entry.id))
                 && (showHistorical || onlySaved || !entry.historical)
@@ -170,12 +182,16 @@ private struct DictionaryView: View {
                 ContentUnavailableView("No matching words", systemImage: "magnifyingglass")
             } else {
                 List {
-                    ForEach(results.prefix(resultLimit)) { entry in
+                    ForEach(results.prefix(resultLimit)) { match in
+                        let entry = match.entry
                         HStack(alignment: .top) {
-                            Button { selectedEntry = entry } label: {
+                            Button { openEntry(match) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(entry.word).font(.title3)
                                     Text(entry.meaning)
+                                    if let form = match.form {
+                                        Text("\(form.word) · \(form.grammar)").font(.caption)
+                                    }
                                     Text("\(entry.period) · \(entry.origin.rawValue)")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
@@ -203,25 +219,13 @@ private struct DictionaryView: View {
         }
         .padding(24)
         .task(id: request) { [request] in
-            let found = await Entry.search(language: request.language, query: request.submission.query)
+            let found = await Lexicon.dictionarySearch(language: request.language, query: request.submission.query)
             guard !Task.isCancelled else { return }
             matches = found
             completedRequest = request
             resultLimit = 100
         }
-        .sheet(item: $selectedEntry, onDismiss: openPronunciationIfRequested) { entry in
-            EntryDetail(entry: entry) {
-                pronunciationLanguage = entry.language
-                selectedEntry = nil
-            }
-        }
         .navigationTitle("Dictionary")
-    }
-
-    private func openPronunciationIfRequested() {
-        guard let pronunciationLanguage else { return }
-        self.pronunciationLanguage = nil
-        showPronunciation(pronunciationLanguage)
     }
 
     private func submitSearch() {
@@ -246,6 +250,9 @@ struct EntryView: View {
 
 private struct EntryDetail: View {
     let entry: Entry
+    let form: WordForm?
+    let saved: Bool
+    let toggleSaved: () -> Void
     let showPronunciation: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -257,6 +264,10 @@ private struct EntryDetail: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
             Text(entry.meaning).font(.title3)
+            if let form {
+                Text([form.word, form.grammar, form.gloss, form.citation].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .foregroundStyle(.secondary)
+            }
             WordPronunciationView(entry: entry)
             Text([entry.period, entry.speechLabel, entry.origin.rawValue, entry.category]
                 .filter { !$0.isEmpty }.joined(separator: " · "))
@@ -281,6 +292,9 @@ private struct EntryDetail: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
+                Button(saved ? "Remove bookmark" : "Bookmark word",
+                       systemImage: saved ? "bookmark.fill" : "bookmark", action: toggleSaved)
+                Spacer()
                 Button("\(entry.language.rawValue) pronunciation", systemImage: "speaker.wave.2",
                        action: showPronunciation)
                 Spacer()

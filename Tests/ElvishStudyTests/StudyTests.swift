@@ -142,3 +142,18 @@ import Testing
         #expect(player.rate == 0.75)
     }
 }
+
+@Test func dictionaryLookupReturnsDocumentedLemmasWithoutDuplicatingEntries() async throws {
+    let sindarin = await Lexicon.dictionarySearch(language: .sindarin, query: "MELLYN")
+    let friend = try #require(sindarin.first { $0.entry.id == "2964964287" })
+    #expect(friend.entry.word == "mellon")
+    #expect(friend.form?.grammar == "plural")
+    #expect(friend.form?.citation.hasPrefix("PE17/") == true)
+    #expect(Set(sindarin.map { $0.entry.id }).count == sindarin.count)
+    #expect(!Lexicon.shared.dictionaryMatches(language: .quenya, query: "mellyn").contains { $0.entry.id == friend.entry.id })
+    #expect(Lexicon.shared.dictionaryMatches(language: .quenya, query: "eleni")
+        .contains { $0.entry.word == "elen" && $0.form?.grammar == "plural" })
+    let headword = Lexicon.shared.dictionaryMatches(language: .sindarin, query: "mellon").first
+    #expect(headword?.entry.word == "mellon")
+    #expect(headword?.form == nil)
+}

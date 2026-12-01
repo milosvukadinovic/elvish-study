@@ -123,6 +123,37 @@ struct Lexicon {
         }
     }
 
+    static func dictionarySearch(language: Language, query: String) async -> [AnalysisMatch] {
+        let work = Task.detached(priority: .userInitiated) {
+            Lexicon.shared.dictionaryMatches(language: language, query: query)
+        }
+        return await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
+
+    func dictionaryMatches(language: Language, query: String) -> [AnalysisMatch] {
+        let direct = entries.entries(for: language, matching: query)
+        guard !Task.isCancelled else { return [] }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tokens = words(in: trimmed)
+        guard let token = tokens.first, tokens.count == 1, lookupKey(token) == lookupKey(trimmed) else {
+            return direct.map { AnalysisMatch(entry: $0, form: nil) }
+        }
+
+        let key = lookupKey(trimmed)
+        let exact = direct.filter { lookupKey($0.word) == key }
+        var seen = Set(exact.map(\.id))
+        let documented = analyze(trimmed, language: language).filter {
+            $0.form != nil && seen.insert($0.entry.id).inserted
+        }
+        return exact.map { AnalysisMatch(entry: $0, form: nil) }
+            + documented
+            + direct.filter { seen.insert($0.id).inserted }.map { AnalysisMatch(entry: $0, form: nil) }
+    }
+
     func relatedPhrases(_ text: String, language: Language) -> [Entry] {
         let ignored: Set<String> = ["a", "an", "the", "of", "to", "is", "at", "in", "and", "it", "this",
                                     "you", "i", "your", "my", "me", "for", "on", "with", "that"]

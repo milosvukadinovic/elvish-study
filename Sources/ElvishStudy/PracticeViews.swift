@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ReaderView: View {
     let language: Language
+    let openEntry: (AnalysisMatch) -> Void
     @State private var passage = ""
     @State private var practicing = false
     @State private var revealed = false
@@ -52,7 +53,10 @@ struct ReaderView: View {
                     }
                     if !phraseMatches.isEmpty {
                         Section("Documented phrase gloss") {
-                            ForEach(phraseMatches) { EntryView(entry: $0) }
+                            ForEach(phraseMatches) { entry in
+                                Button(entry.word) { openEntry(AnalysisMatch(entry: entry, form: nil)) }
+                                Text(entry.meaning).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     Section("Word and grammar lookup") {
@@ -69,7 +73,8 @@ struct ReaderView: View {
                                                 .filter { !$0.isEmpty }.joined(separator: " · "))
                                                 .font(.caption)
                                         }
-                                        EntryView(entry: match.entry)
+                                        Button(match.entry.word) { openEntry(match) }
+                                        Text(match.entry.meaning).foregroundStyle(.secondary)
                                     }
                                     if matches.count > 6 {
                                         Text("Showing 6 of \(matches.count) analyses").font(.caption)

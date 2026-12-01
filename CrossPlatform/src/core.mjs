@@ -30,7 +30,7 @@ export function createLexicon(data, voicePack) {
         };
         byID.set(entry.page, indexed);
         const forms = formsByLanguage.get(entry.language);
-        if (!indexed.historical && forms) {
+        if (!indexed.historical && !/[-⚠]/u.test(entry.mark) && forms) {
             const add = (term, form) => {
                 const key = spelling(term);
                 if (!forms.has(key)) forms.set(key, []);
@@ -61,19 +61,26 @@ export function createLexicon(data, voicePack) {
         clips,
         version: data.version,
         themes: [...new Set(entries.map((entry) => entry.theme))].sort(),
-        search({ language, query = "", theme = "", origin = "", historical = false, saved }) {
+        search({ language, query = "", theme = "", origin = "", historical = false, saved, includeForms = true }) {
             const terms = words(normalize(query));
             const exact = spelling(query.trim());
+            const documented = new Map();
+            if (includeForms && terms.length === 1 && spelling(terms[0]) === exact) {
+                for (const { entry, form } of formsByLanguage.get(language)?.get(exact) ?? []) {
+                    if (form && entry.key !== exact && !documented.has(entry.page)) documented.set(entry.page, form);
+                }
+            }
             const matches = entries.filter((entry) => entry.language === language
                 && (historical || !entry.historical || saved?.has(entry.page))
                 && (!saved || saved.has(entry.page))
                 && (!theme || entry.theme === theme)
                 && (!origin || entry.origin === origin)
-                && terms.every((term) => entry.search.includes(term)));
+                && (documented.has(entry.page) || terms.every((term) => entry.search.includes(term))));
             if (!terms.length) return matches;
-            const rank = (entry) => (entry.key === exact ? 0 : entry.english === exact ? 1 : 2)
-                + (entry.origin === ORIGINS[0] ? 0 : 3);
-            return matches.sort((a, b) => rank(a) - rank(b) || a.word.localeCompare(b.word));
+            const rank = (entry) => entry.key === exact ? 0 : documented.has(entry.page) ? 1
+                : (entry.english === exact ? 2 : 3) + (entry.origin === ORIGINS[0] ? 0 : 2);
+            return matches.sort((a, b) => rank(a) - rank(b) || a.word.localeCompare(b.word))
+                .map((entry) => documented.has(entry.page) ? { ...entry, matchedForm: documented.get(entry.page) } : entry);
         },
         read(language, text) {
             const seen = new Set();
