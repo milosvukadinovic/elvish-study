@@ -1,3 +1,24 @@
 .build/
 .swiftpm/
 .DS_Store
+
+# Local configuration, signing material, and generated releases
+.env
+.env.*
+*.key
+*.pem
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.keystore
+*.jks
+key.properties
+local.properties
+google-services.json
+GoogleService-Info.plist
+*.onnx
+*.safetensors
+*.apk
+*.aab
+*.ipa

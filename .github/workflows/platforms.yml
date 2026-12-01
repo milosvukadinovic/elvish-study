@@ -1,0 +1,180 @@
+name: Platform builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: Publish verified artifacts as a private prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: CrossPlatform/package-lock.json
+      - run: python3 Scripts/check_repository.py
+      - working-directory: CrossPlatform
+        run: npm ci && npm audit --audit-level=moderate && npm test
+      - working-directory: CrossPlatform
+        run: npx playwright install --with-deps chromium
+      - working-directory: CrossPlatform
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: CrossPlatform/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  browser:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - working-directory: CrossPlatform
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elvish-Study-Web
+          path: CrossPlatform/dist
+          if-no-files-found: error
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - working-directory: CrossPlatform
+        run: npm ci
+      - working-directory: CrossPlatform
+        run: npm run package:windows
+      - working-directory: CrossPlatform
+        shell: pwsh
+        run: |
+          $app = Join-Path $PWD "release/Elvish Study/Elvish Study.exe"
+          $process = Start-Process -FilePath $app -ArgumentList "--smoke-test" -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Windows smoke test exited $($process.ExitCode)" }
+          Compress-Archive -Path "./release/Elvish Study" -DestinationPath "./release/Elvish-Study-Windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elvish-Study-Windows-x64
+          path: CrossPlatform/release/Elvish-Study-Windows-x64.zip
+          if-no-files-found: error
+
+  android:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - working-directory: CrossPlatform
+        run: |
+          npm ci
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          npm run mobile:prepare -- android
+      - working-directory: CrossPlatform/android
+        run: ./gradlew --no-daemon assembleDebug bundleRelease
+      - working-directory: CrossPlatform
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/Elvish-Study-Android-preview.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab release/Elvish-Study-Android-unsigned.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elvish-Study-Android
+          path: CrossPlatform/release/
+          if-no-files-found: error
+
+  apple:
+    needs: checks
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Select Xcode 26
+        run: sudo xcode-select --switch "$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort | tail -n 1)/Contents/Developer"
+      - run: swift test && ./Scripts/build_app.sh
+      - run: ditto -c -k --keepParent ".build/Elvish Study.app" "${RUNNER_TEMP}/Elvish-Study-macOS.zip"
+      - working-directory: CrossPlatform
+        run: |
+          npm ci
+          npm run mobile:prepare -- ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -derivedDataPath ios-build CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent ios-build/Build/Products/Release-iphonesimulator/App.app "${RUNNER_TEMP}/Elvish-Study-iOS-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elvish-Study-Apple
+          path: |
+            ${{ runner.temp }}/Elvish-Study-macOS.zip
+            ${{ runner.temp }}/Elvish-Study-iOS-Simulator.zip
+          if-no-files-found: error
+
+  preview-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/main'
+    needs: [browser, windows, android, apple]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: downloads
+      - name: Create private preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir release
+          cp downloads/Elvish-Study-Windows-x64/*.zip release/
+          cp downloads/Elvish-Study-Apple/*.zip release/
+          cp downloads/Elvish-Study-Android/*.{apk,aab} release/
+          (cd downloads/Elvish-Study-Web && zip -qr ../../release/Elvish-Study-Web.zip .)
+          (cd release && sha256sum *.zip *.apk *.aab > SHA256SUMS.txt)
+          gh release create "preview-${GITHUB_SHA:0:8}" release/* \
+            --target "$GITHUB_SHA" --prerelease --title "Elvish Study platform preview" \
+            --notes "Private preview for repository collaborators. Windows is unsigned, Android is a debug APK plus unsigned AAB, iOS is simulator-only, and macOS is an ad-hoc-signed local build."

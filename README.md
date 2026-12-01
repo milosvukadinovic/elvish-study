@@ -19,6 +19,46 @@ open ".build/Elvish Study.app"
 
 The build script ad-hoc signs the bundle for local use.
 
+
+## Platform builds and downloads
+
+Elvish Study is currently a **private platform preview**. Repository collaborators can open the [Platform builds workflow](https://github.com/milosvukadinovic/elvish-study/actions/workflows/platforms.yml), choose a successful run, and download its artifacts. A maintainer can also run that workflow on `main` with `publish_preview` enabled to create a private prerelease with SHA-256 checksums. The workflow waits for all checks and platform builds before creating that release.
+
+| Platform | Preview artifact | How to use it |
+| --- | --- | --- |
+| Windows x64 | `Elvish-Study-Windows-x64.zip` | Extract the inner ZIP and open `Elvish Study.exe` from the extracted folder. The preview wrapper is unsigned. |
+| Android | `Elvish-Study-Android-preview.apk` | Sideload on an Android 7.0 or newer test device. This uses a debug signing key. The unsigned `.aab` is for release preparation. |
+| iPhone and iPad | `Elvish-Study-iOS-Simulator.zip` | Unzip on a Mac and install `App.app` in a compatible Xcode simulator. Physical devices require an Apple-signed build. |
+| macOS | `Elvish-Study-macOS.zip` | Unzip and open the app on macOS 14 or newer. This is an ad-hoc-signed local preview. |
+| Browser | `Elvish-Study-Web` | Serve the built files over HTTPS. A supported browser can install it from its app menu and use the cached study material offline after the first load. |
+
+The shared interface includes offline dictionary and source filters, bookmarks, lessons, flashcards, documented-form lookup, draft editing, and the portable audition. Its English-to-Elvish assistance searches for exact attested phrases and offers dictionary lookup. The native Mac app also includes its existing grammar patterns and system speech.
+
+### Build the shared interface locally
+
+Requires Node.js 22 or newer. The CI uses Node.js 24.
+
+```sh
+cd CrossPlatform
+npm ci
+npm test
+npm run build
+npm run serve
+```
+
+Open `http://127.0.0.1:4173`. For end-to-end tests, run `npx playwright install chromium` and `npm run test:e2e`. To run the Electron shell locally, use `npm run desktop`. On Windows x64, `npm run package:windows` builds the portable directory under `CrossPlatform/release`.
+
+For Android, install JDK 21 and Android SDK API 36, run `npm run mobile:prepare -- android`, then run `./gradlew assembleDebug bundleRelease` in the generated `android` directory. On Windows use `gradlew.bat`. For iPhone or iPad, use Xcode 26 or newer and run `npm run mobile:prepare -- ios`. Open the generated `ios/App/App.xcodeproj` to select the simulator or configure your own signing team. The native directories are generated locally and ignored by Git.
+
+### Privacy and release requirements
+
+The apps bundle the dictionary and voice audition. Drafts, bookmarks, and review progress are stored in local app or browser storage. The app has no accounts, analytics, or server-side storage. Requests go to the Tolkien Estate when you load archival audio and to source sites when you choose a citation. No draft audio, prompts, or text are sent to a service. Device backup behavior can depend on platform settings. Export important drafts before clearing app data.
+
+Run `python3 Scripts/check_repository.py` from the repository root to check tracked files and Git history for common credential patterns and sensitive filenames. The check prints locations and categories only. It does not replace review for private information that does not match a known credential format. Signing material, local settings, model weights, and generated build outputs are excluded from Git. The workflow uses a read-only token for builds and grants release write access only in the explicitly requested preview job.
+
+Public production distribution still requires device testing, a Windows signing certificate or signing service, an Apple distribution account for TestFlight or the App Store, an Android upload key and Play Console account for Google Play, and a public distribution destination. Keep signing material in the relevant account or private secret store. A private GitHub release can only be downloaded by people with access to the repository.
+
+
 ## Study tools
 
 - **Dictionary** — 14,397 glossed entries. Search Elvish and English by pressing Return or clicking Search, browse themes, filter by origin, and inspect each entry’s historical period, citations, documented forms, and pronunciation when supported. Bookmark vocabulary for review. Historical entries are visible through the historical forms filter.

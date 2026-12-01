@@ -1,0 +1,27 @@
+{
+  "name": "elvish-study",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/core.test.mjs tests/build.test.mjs",
+    "test:e2e": "playwright test",
+    "serve": "node scripts/serve.mjs",
+    "desktop": "npm run build && electron .",
+    "package:windows": "npm run build && node scripts/windows.mjs",
+    "mobile:prepare": "node scripts/mobile.mjs"
+  },
+  "devDependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
+    "@playwright/test": "1.65.1",
+    "electron": "45.5.0"
+  }
+}

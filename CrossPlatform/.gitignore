@@ -1,0 +1,10 @@
+node_modules/
+dist/
+release/
+android/
+ios/
+playwright-report/
+test-results/
+*.apk
+*.aab
+*.ipa
