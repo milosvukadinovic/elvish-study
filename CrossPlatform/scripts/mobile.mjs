@@ -27,7 +27,7 @@ run(cap, "sync", platform);
 if (platform === "ios") {
     const app = join(native, "App", "App");
     const assets = join(app, "Assets.xcassets");
-    async function replaceImageSet(name, image, attributes) {
+    async function replaceImageSet(name, image, asset, attributes) {
         const directory = join(assets, name);
         const contents = join(directory, "Contents.json");
         const previous = JSON.parse(await readFile(contents, "utf8"));
@@ -36,14 +36,14 @@ if (platform === "ios") {
                 await rm(join(directory, item.filename), { force: true });
             }
         }
-        await copyFile(join(root, "assets", "icon-1024.png"), join(directory, image));
+        await copyFile(join(root, "assets", asset), join(directory, image));
         await writeFile(contents, JSON.stringify({
             images: [{ filename: image, idiom: "universal", ...attributes }],
             info: { author: "xcode", version: 1 },
         }, null, 2));
     }
-    await replaceImageSet("AppIcon.appiconset", "ElvishStudy.png", { platform: "ios", size: "1024x1024" });
-    await replaceImageSet("Splash.imageset", "ElvishSplash.png", {});
+    await replaceImageSet("AppIcon.appiconset", "ElvishStudy.png", "icon-1024.png", { platform: "ios", size: "1024x1024" });
+    await replaceImageSet("Splash.imageset", "ElvishSplash.png", "splash-ios.png", {});
     const storyboard = join(app, "Base.lproj", "LaunchScreen.storyboard");
     const launch = await readFile(storyboard, "utf8");
     await writeFile(storyboard, launch.replace('contentMode="scaleAspectFill"', 'contentMode="scaleAspectFit"')
@@ -54,10 +54,26 @@ if (platform === "ios") {
     for (const [density, size] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) {
         const directory = join(resources, `mipmap-${density}`);
         await mkdir(directory, { recursive: true });
-        for (const name of ["ic_launcher", "ic_launcher_round", "ic_launcher_foreground"]) {
+        for (const name of ["ic_launcher", "ic_launcher_round"]) {
             await copyFile(join(root, "assets", `icon-${size}.png`), join(directory, `${name}.png`));
         }
+        await copyFile(join(root, "assets", `foreground-${size * 2.25}.png`),
+                       join(directory, "ic_launcher_foreground.png"));
     }
+    const adaptive = join(resources, "mipmap-anydpi-v26");
+    await mkdir(adaptive, { recursive: true });
+    const launcher = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/elvish_icon_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+    for (const name of ["ic_launcher.xml", "ic_launcher_round.xml"]) {
+        await writeFile(join(adaptive, name), launcher);
+    }
+    await writeFile(join(resources, "values", "elvish_brand.xml"),
+                    '<?xml version="1.0" encoding="utf-8"?><resources><color name="elvish_icon_background">#152922</color></resources>\n');
     const styles = join(resources, "values", "styles.xml");
     const theme = await readFile(styles, "utf8");
     await writeFile(styles, theme.replace('<item name="android:background">@drawable/splash</item>', [

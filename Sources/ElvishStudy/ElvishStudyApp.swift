@@ -1,13 +1,39 @@
+import AppKit
 import SwiftUI
 
 @main
 struct ElvishStudyApp: App {
+    @NSApplicationDelegateAdaptor(StudyAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup("Elvish Study") {
             StudyView()
                 .frame(minWidth: 850, minHeight: 560)
         }
     }
+}
+
+@MainActor
+private final class StudyAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let icon = AppBrand.image {
+            NSApp.applicationIconImage = icon
+        }
+    }
+}
+
+@MainActor
+enum AppBrand {
+    static let iconURL: URL? = {
+        let relative = "Brand/mac-icon.png"
+        let installed = Bundle.main.resourceURL?
+            .appendingPathComponent("ElvishStudy_ElvishStudy.bundle")
+            .appendingPathComponent(relative)
+        if let installed, FileManager.default.fileExists(atPath: installed.path) { return installed }
+        return Bundle.module.resourceURL?.appendingPathComponent(relative)
+    }()
+
+    static let image = iconURL.flatMap { NSImage(contentsOf: $0) }
 }
 
 private enum Section: String, CaseIterable, Identifiable {
@@ -36,10 +62,21 @@ private struct StudyView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(Section.allCases, selection: $selection) { section in
-                Label(section.rawValue, systemImage: section.icon).tag(section)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    if let image = AppBrand.image {
+                        Image(nsImage: image).resizable().scaledToFit().frame(width: 36, height: 36)
+                            .accessibilityHidden(true)
+                    }
+                    Text("Elvish Study").font(.system(.headline, design: .serif))
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+
+                List(Section.allCases, selection: $selection) { section in
+                    Label(section.rawValue, systemImage: section.icon).tag(section)
+                }
             }
-            .navigationTitle("Elvish Study")
             .navigationSplitViewColumnWidth(ideal: 180)
         } detail: {
             switch selection ?? .dictionary {

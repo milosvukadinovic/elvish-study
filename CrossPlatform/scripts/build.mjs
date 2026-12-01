@@ -13,9 +13,13 @@ await mkdir(join(out, "data"), { recursive: true });
 await cp(join(root, "src"), out, { recursive: true });
 await cp(join(resource, "eldamo.json"), join(out, "data", "eldamo.json"));
 await cp(join(resource, "VoicePacks"), join(out, "data", "VoicePacks"), { recursive: true });
-for (const size of [192, 512]) await cp(join(root, "assets", `icon-${size}.png`), join(out, `icon-${size}.png`));
+for (const file of ["icon-32.png", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
+    await cp(join(root, "assets", file), join(out, file));
+}
 
-const icons = [192, 512].map((size) => ({ src: `./icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png", purpose: "any maskable" }));
+const icons = [192, 512].map((size) =>
+    ({ src: `./icon-${size}.png`, sizes: `${size}x${size}`, type: "image/png", purpose: "any" }));
+icons.push({ src: "./icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" });
 await writeFile(join(out, "manifest.webmanifest"), JSON.stringify({
     id: "./", name: "Elvish Study", short_name: "Elvish Study", start_url: "./", scope: "./",
     display: "standalone", background_color: "#f8f6ed", theme_color: "#152922", icons,

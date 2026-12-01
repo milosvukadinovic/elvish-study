@@ -83,6 +83,20 @@ jobs:
         shell: pwsh
         run: |
           $app = Join-Path $PWD "release/Elvish Study/Elvish Study.exe"
+          $metadata = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($app)
+          if ($metadata.ProductName -ne "Elvish Study") { throw "Windows product metadata is missing" }
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($app)
+          $bitmap = $icon.ToBitmap()
+          try {
+            $gold = $bitmap.GetPixel([int]($bitmap.Width / 2), [int]($bitmap.Height * 0.30))
+            if ($gold.R -lt 195 -or $gold.G -lt 150 -or $gold.B -ge $gold.R) {
+              throw "Windows Explorer icon does not contain the Elvish Study mark"
+            }
+          } finally {
+            $bitmap.Dispose()
+            $icon.Dispose()
+          }
           $process = Start-Process -FilePath $app -ArgumentList "--smoke-test" -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Windows smoke test exited $($process.ExitCode)" }
           Compress-Archive -Path "./release/Elvish Study" -DestinationPath "./release/Elvish-Study-Windows-x64.zip"

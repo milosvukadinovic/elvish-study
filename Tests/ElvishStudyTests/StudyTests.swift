@@ -157,3 +157,8 @@ import Testing
     #expect(headword?.entry.word == "mellon")
     #expect(headword?.form == nil)
 }
+
+@Test @MainActor func bundledMacIconHasRetinaDimensions() throws {
+    let icon = try #require(AppBrand.image)
+    #expect(icon.representations.contains { $0.pixelsWide == 1024 && $0.pixelsHigh == 1024 })
+}

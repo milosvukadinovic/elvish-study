@@ -8,7 +8,8 @@ let package = Package(
     targets: [
         .executableTarget(name: "ElvishStudy", resources: [
             .process("Resources/eldamo.json"),
-            .copy("Resources/VoicePacks")
+            .copy("Resources/VoicePacks"),
+            .copy("Resources/Brand")
         ]),
         .testTarget(name: "ElvishStudyTests", dependencies: ["ElvishStudy"])
     ]

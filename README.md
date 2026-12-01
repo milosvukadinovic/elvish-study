@@ -50,6 +50,18 @@ Open `http://127.0.0.1:4173`. For end-to-end tests, run `npx playwright install 
 
 For Android, install JDK 21 and Android SDK API 36, run `npm run mobile:prepare -- android`, then run `./gradlew assembleDebug bundleRelease` in the generated `android` directory. On Windows use `gradlew.bat`. For iPhone or iPad, use Xcode 26 or newer and run `npm run mobile:prepare -- ios`. Open the generated `ios/App/App.xcodeproj` to select the simulator or configure your own signing team. The native directories are generated locally and ignored by Git.
 
+### App branding
+
+Elvish Study uses an original gold book-and-leaf mark. Packaging applies it to the Mac Dock and Finder, the Windows executable and taskbar, the iOS and Android home screens and launch screens, and the installable web app. Android includes a separate adaptive foreground and supports themed launchers. The web build provides distinct browser, Apple touch, and maskable install icons.
+
+Generate the assets from the repository root on macOS:
+
+```sh
+swift CrossPlatform/scripts/draw-icon.swift CrossPlatform/assets Sources/ElvishStudy/Resources/Brand
+```
+
+The Mac packaging script builds the Retina `.icns` and adds it to the bundle. The Windows packager embeds the icon and display metadata with a pinned, checksum-verified [rcedit](https://github.com/electron/rcedit/releases/tag/v2.0.0) executable downloaded at build time. The preview builds use preview signing and packaging.
+
 ### Privacy and release requirements
 
 The apps bundle the dictionary and voice audition. Drafts, bookmarks, and review progress are stored in local app or browser storage. The app has no accounts, analytics, or server-side storage. Requests go to the Tolkien Estate when you load archival audio and to source sites when you choose a citation. No draft audio, prompts, or text are sent to a service. Device backup behavior can depend on platform settings. Export important drafts before clearing app data.

@@ -12,18 +12,16 @@ mkdir -p "$contents/MacOS" "$contents/Resources"
 install -m 755 "$bin_dir/ElvishStudy" "$contents/MacOS/ElvishStudy"
 mkdir -p "$contents/Resources/$resource_bundle"
 ditto "$bin_dir/$resource_bundle" "$contents/Resources/$resource_bundle"
-icon_source="$PWD/CrossPlatform/assets/icon-1024.png"
-if [ -f "$icon_source" ]; then
-    icon_work="$(mktemp -d "$PWD/.build/elvish-icon.XXXXXX")"
-    trap 'rm -rf "$icon_work"' EXIT
-    mkdir "$icon_work/ElvishStudy.iconset"
-    for size in 16 32 128 256 512; do
-        sips -z "$size" "$size" "$icon_source" --out "$icon_work/ElvishStudy.iconset/icon_${size}x${size}.png" >/dev/null
-        double=$((size * 2))
-        sips -z "$double" "$double" "$icon_source" --out "$icon_work/ElvishStudy.iconset/icon_${size}x${size}@2x.png" >/dev/null
-    done
-    iconutil -c icns "$icon_work/ElvishStudy.iconset" -o "$contents/Resources/ElvishStudy.icns"
-fi
+icon_source="$PWD/Sources/ElvishStudy/Resources/Brand/mac-icon.png"
+icon_work="$(mktemp -d "$PWD/.build/elvish-icon.XXXXXX")"
+trap 'rm -rf "$icon_work"' EXIT
+mkdir "$icon_work/ElvishStudy.iconset"
+for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$icon_source" --out "$icon_work/ElvishStudy.iconset/icon_${size}x${size}.png" >/dev/null
+    double=$((size * 2))
+    sips -z "$double" "$double" "$icon_source" --out "$icon_work/ElvishStudy.iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$icon_work/ElvishStudy.iconset" -o "$contents/Resources/ElvishStudy.icns"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -33,6 +31,10 @@ cat > "$contents/Info.plist" <<'PLIST'
     <string>ElvishStudy</string>
     <key>CFBundleIdentifier</key>
     <string>com.elvishstudy.mac</string>
+    <key>CFBundleIconFile</key>
+    <string>ElvishStudy.icns</string>
+    <key>CFBundleDisplayName</key>
+    <string>Elvish Study</string>
     <key>CFBundleName</key>
     <string>Elvish Study</string>
     <key>CFBundlePackageType</key>
@@ -48,9 +50,6 @@ cat > "$contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-if [ -f "$contents/Resources/ElvishStudy.icns" ]; then
-    /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string ElvishStudy" "$contents/Info.plist"
-fi
 plutil -lint "$contents/Info.plist"
 codesign --force --sign - "$app"
 printf '%s\n' "$app"
