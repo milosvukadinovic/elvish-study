@@ -105,7 +105,7 @@ function bookmark(entry, control) {
 
 function dictionary() {
     const input = el("input", { type: "search", "aria-label": "Dictionary search",
-        placeholder: "Elvish word or English meaning", value: filters.query, maxlength: 140 });
+        placeholder: "Elvish or English", value: filters.query, maxlength: 140 });
     const results = el("div", { class: "stack", "aria-live": "polite" });
     let request = 0;
     function update() {
@@ -116,6 +116,16 @@ function dictionary() {
             if (now !== request || !results.isConnected) return;
             const matches = lexicon.search({ ...filters, language: state.language,
                 saved: filters.onlySaved ? new Set(state.saved) : undefined });
+            if (!filters.query && !filters.theme && !filters.origin && !filters.onlySaved && !filters.historical) {
+                const examples = starters[state.language];
+                matches.sort((first, second) => {
+                    const rank = (entry) => {
+                        const index = examples.indexOf(entry.page);
+                        return index >= 0 ? index : lexicon.clips.has(entry.page) ? examples.length : examples.length + 1;
+                    };
+                    return rank(first) - rank(second);
+                });
+            }
             const rows = matches.slice(0, searchLimit).map((entry) => {
                 const saved = state.saved.includes(entry.page);
                 return el("li", { class: "card result" },

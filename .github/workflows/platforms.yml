@@ -50,7 +50,6 @@ jobs:
           retention-days: 7
 
   browser:
-    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -68,7 +67,6 @@ jobs:
           if-no-files-found: error
 
   windows:
-    needs: checks
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -95,7 +93,6 @@ jobs:
           if-no-files-found: error
 
   android:
-    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -136,7 +133,6 @@ jobs:
           if-no-files-found: error
 
   apple:
-    needs: checks
     runs-on: macos-15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -165,7 +161,7 @@ jobs:
 
   preview-release:
     if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/main'
-    needs: [browser, windows, android, apple]
+    needs: [checks, browser, windows, android, apple]
     runs-on: ubuntu-latest
     permissions:
       contents: write

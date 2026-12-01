@@ -37,12 +37,31 @@ self.addEventListener("activate", (event) => event.waitUntil(
         .map((key) => caches.delete(key))))
         .then(() => self.clients.claim())
 ));
+async function waveRange(response, range) {
+    const match = /^bytes=(\\d+)-(\\d*)$/u.exec(range);
+    if (!match) return response;
+    const data = await response.arrayBuffer();
+    const start = Number(match[1]);
+    const end = match[2] ? Math.min(Number(match[2]), data.byteLength - 1) : data.byteLength - 1;
+    if (start > end || !Number.isSafeInteger(start)) {
+        return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + data.byteLength } });
+    }
+    return new Response(data.slice(start, end + 1), { status: 206, headers: {
+        "Content-Type": "audio/wav",
+        "Content-Length": String(end - start + 1),
+        "Content-Range": "bytes " + start + "-" + end + "/" + data.byteLength,
+        "Accept-Ranges": "bytes",
+    } });
+}
 self.addEventListener("fetch", (event) => {
     const request = event.request;
     if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
     event.respondWith(caches.open(CACHE).then(async (cache) => {
         const cached = await cache.match(request, { ignoreSearch: true });
-        if (cached) return cached;
+        if (cached) {
+            const range = request.headers.get("range");
+            return range && new URL(request.url).pathname.endsWith(".wav") ? waveRange(cached, range) : cached;
+        }
         try { return await fetch(request); }
         catch (error) {
             if (request.mode === "navigate") return await cache.match("./") ?? Response.error();

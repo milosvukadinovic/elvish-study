@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 test.beforeEach(async ({ page }) => {
     await page.goto("/");
@@ -67,7 +68,34 @@ test("offline reload retains dictionary and audition audio", async ({ page, cont
     await expect(page.getByRole("heading", { name: "Dictionary" })).toBeVisible();
     await page.getByRole("navigation").getByRole("button", { name: "Learn" }).click();
     await page.getByRole("button", { name: "Pronunciation" }).click();
-    const audio = page.waitForResponse((response) => response.url().endsWith("/1319998893.wav"));
+    await page.evaluate(() => {
+        const NativeAudio = window.Audio;
+        window.Audio = function (url) {
+            window.auditionTestAudio = new NativeAudio(url);
+            return window.auditionTestAudio;
+        };
+    });
     await page.getByRole("button", { name: "Play elen", exact: true }).click();
-    expect((await audio).fromServiceWorker()).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.auditionTestAudio?.currentTime ?? 0)).toBeGreaterThan(0.05);
+    const range = await page.evaluate(async () => {
+        const response = await fetch("./data/VoicePacks/elven-audition-v1/1319998893.wav", {
+            headers: { Range: "bytes=0-3" },
+        });
+        return [response.status, await response.text()];
+    });
+    expect(range).toEqual([206, "RIFF"]);
+});
+
+
+test("desktop export preserves accented text", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "Mobile export uses a platform share sheet.");
+    await page.getByRole("navigation").getByRole("button", { name: "Write" }).click();
+    await page.getByRole("button", { name: "New draft" }).click();
+    await page.getByLabel("Title").fill("Starlight");
+    await page.getByLabel("Elvish draft").fill("elen síla");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export text", exact: true }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("Starlight.txt");
+    expect(await readFile(await file.path(), "utf8")).toBe("elen síla");
 });
