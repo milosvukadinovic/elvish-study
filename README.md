@@ -30,6 +30,20 @@ Study data, progress, and drafts stay on the Mac. Citation links open the origin
 
 The translation engine has finite coverage. Generated forms are labeled, and uncertain input remains visible. The dataset includes glosses and selected forms indexed by Eldamo; original references remain the best place to check wording, interpretation, and context.
 
+## Portable pronunciation audition
+
+Open **Learn → Pronunciation → Elven voice audition** to hear 11 offline samples. An entry included in the audition also plays its bundled clip from the dictionary; **Play system voice** plays the previous macOS rendering for comparison. Other words continue to use system speech.
+
+The same original synthetic voice blend is used for both languages. The preview synthesizes the rule-based phonemes with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), an Apache-2.0-licensed model. It approximates Elvish sounds and does not recreate a performer’s voice. This audition is for listening and pronunciation review before generating a larger pack.
+
+The [version 1 voice pack](Sources/ElvishStudy/Resources/VoicePacks/elven-audition-v1) consists of UTF-8 JSON and 24 kHz, mono, 16-bit PCM WAV files. Any platform can read the manifest and play the same clips without a model or system voice. Match clips using the Eldamo entry ID, language, word, and IPA so a changed pronunciation does not accidentally play an older clip.
+
+To regenerate the audition, install `numpy==1.26.4` and `onnxruntime==1.19.2` into a Python virtual environment. Place `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [Kokoro ONNX v1.0 model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) and the [Kokoro v1.0 configuration](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/config.json) in a local assets folder. The renderer checks the exact SHA-256 of each input. These model files are only needed for rendering and are not included in the Mac app.
+
+```sh
+python Scripts/render_voice_pack.py /path/to/model-assets Sources/ElvishStudy/Resources/VoicePacks/elven-audition-v1/manifest.json
+```
+
 ## Data attribution
 
 The bundled lexicon is adapted from [Eldamo, by Paul Strack](https://eldamo.org/), version 0.8.14, © 2008–2026 Paul Strack, licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The importer selects glossed entries from Quenya, Sindarin, their historical stages, and the community Neo-Elvish sections. It converts XML into app JSON and derives conservative provenance labels from Eldamo’s notations and citations. The dictionary links to Eldamo’s pages for the underlying citations and community credits.

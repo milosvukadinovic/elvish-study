@@ -6,7 +6,10 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [.executable(name: "ElvishStudy", targets: ["ElvishStudy"])],
     targets: [
-        .executableTarget(name: "ElvishStudy", resources: [.process("Resources")]),
+        .executableTarget(name: "ElvishStudy", resources: [
+            .process("Resources/eldamo.json"),
+            .copy("Resources/VoicePacks")
+        ]),
         .testTarget(name: "ElvishStudyTests", dependencies: ["ElvishStudy"])
     ]
 )

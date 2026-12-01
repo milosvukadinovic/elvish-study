@@ -5,6 +5,8 @@ struct PronunciationView: View {
     let language: Language
     @State private var revealed = false
     @State private var exampleIndex = 0
+    @State private var auditionPlayer: AVAudioPlayer?
+    @State private var auditionError = false
 
     private struct Example {
         let word: String
@@ -89,6 +91,9 @@ struct PronunciationView: View {
                     .padding(8)
                 }
 
+                if let pack = VoicePack.audition {
+                    audition(for: pack)
+                }
                 GroupBox("Listen to Tolkien") {
                     VStack(alignment: .leading, spacing: 8) {
                         RecordingPlayer(title: recordingTitle, url: recordingURL)
@@ -102,6 +107,41 @@ struct PronunciationView: View {
                 }
             }
             .padding(.vertical, 2)
+        }
+        .onDisappear { auditionPlayer?.stop() }
+    }
+
+    private func audition(for pack: VoicePack) -> some View {
+        GroupBox(pack.displayName) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("One synthetic voice for both languages. These offline samples are for comparing the voice and checking pronunciation.")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(pack.clips.filter { $0.language == language }) { clip in
+                    HStack {
+                        Text(clip.word)
+                        Text("/\(clip.ipa)/").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Play", systemImage: "play.fill") { play(clip) }
+                            .accessibilityLabel("Play \(clip.word)")
+                    }
+                }
+                if auditionError {
+                    Text("Couldn’t play the audition clip.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(8)
+        }
+    }
+
+    private func play(_ clip: VoicePack.Clip) {
+        auditionPlayer?.stop()
+        do {
+            let player = try VoicePack.player(for: clip)
+            auditionPlayer = player
+            auditionError = !player.play()
+        } catch {
+            auditionError = true
         }
     }
 }

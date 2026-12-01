@@ -124,3 +124,21 @@ import Testing
         $0 as? String == "ˈɡɑ.lɑð"
     })
 }
+
+@Test func portableVoicePackMatchesDictionaryAndContainsPlayableAudio() throws {
+    let pack = try #require(VoicePack.audition)
+    #expect(pack.voiceID == "elven-audition-v1")
+    #expect(pack.clips.count == 11)
+    #expect(Set(pack.clips.map(\.language)) == Set(Language.allCases))
+    #expect(Set(pack.clips.map(\.id)).count == pack.clips.count)
+
+    for clip in pack.clips {
+        let entry = try #require(Lexicon.shared.entries.first { $0.id == clip.entryID })
+        let pronunciation = try #require(WordPronunciation.forEntry(entry))
+        #expect(pack.clip(for: entry, pronunciation: pronunciation)?.file == clip.file)
+        let player = try VoicePack.player(for: clip, slowly: true)
+        #expect(player.duration > 0.1)
+        #expect(player.numberOfChannels == 1)
+        #expect(player.rate == 0.75)
+    }
+}

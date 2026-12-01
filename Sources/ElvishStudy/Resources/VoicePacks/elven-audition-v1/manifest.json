@@ -1,0 +1,84 @@
+{
+  "clips" : [
+    {
+      "entryID" : "1319998893",
+      "file" : "1319998893.wav",
+      "ipa" : "ˈɛ.lɛn",
+      "language" : "Quenya",
+      "word" : "elen"
+    },
+    {
+      "entryID" : "2401626913",
+      "file" : "2401626913.wav",
+      "ipa" : "ˈlɔː.mɛ",
+      "language" : "Quenya",
+      "word" : "lómë"
+    },
+    {
+      "entryID" : "2466400815",
+      "file" : "2466400815.wav",
+      "ipa" : "naˈmaː.ri.ɛ",
+      "language" : "Quenya",
+      "word" : "namárië"
+    },
+    {
+      "entryID" : "23535743",
+      "file" : "23535743.wav",
+      "ipa" : "ˈkwɛs.sɛ",
+      "language" : "Quenya",
+      "word" : "quessë"
+    },
+    {
+      "entryID" : "2353256327",
+      "file" : "2353256327.wav",
+      "ipa" : "ˈpar.ma",
+      "language" : "Quenya",
+      "word" : "parma"
+    },
+    {
+      "entryID" : "60902367",
+      "file" : "60902367.wav",
+      "ipa" : "ɡil",
+      "language" : "Sindarin",
+      "word" : "gil"
+    },
+    {
+      "entryID" : "3005081253",
+      "file" : "3005081253.wav",
+      "ipa" : "ˈɡɑ.lɑð",
+      "language" : "Sindarin",
+      "word" : "galadh"
+    },
+    {
+      "entryID" : "3071271425",
+      "file" : "3071271425.wav",
+      "ipa" : "duːː",
+      "language" : "Sindarin",
+      "word" : "dû"
+    },
+    {
+      "entryID" : "2353825653",
+      "file" : "2353825653.wav",
+      "ipa" : "jɑnt",
+      "language" : "Sindarin",
+      "word" : "iant"
+    },
+    {
+      "entryID" : "535385615",
+      "file" : "535385615.wav",
+      "ipa" : "ˈi.θil",
+      "language" : "Sindarin",
+      "word" : "Ithil"
+    },
+    {
+      "entryID" : "2964964287",
+      "file" : "2964964287.wav",
+      "ipa" : "ˈmɛl.lɔn",
+      "language" : "Sindarin",
+      "word" : "mellon"
+    }
+  ],
+  "displayName" : "Elven voice audition",
+  "schemaVersion" : 1,
+  "voiceID" : "elven-audition-v1"
+}

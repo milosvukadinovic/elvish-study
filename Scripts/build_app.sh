@@ -11,7 +11,7 @@ resource_bundle="ElvishStudy_ElvishStudy.bundle"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 install -m 755 "$bin_dir/ElvishStudy" "$contents/MacOS/ElvishStudy"
 mkdir -p "$contents/Resources/$resource_bundle"
-install -m 644 "$bin_dir/$resource_bundle/eldamo.json" "$contents/Resources/$resource_bundle/eldamo.json"
+ditto "$bin_dir/$resource_bundle" "$contents/Resources/$resource_bundle"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
